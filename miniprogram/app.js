@@ -66,23 +66,21 @@ App({
     // tab indices: 0 全部活动, 1 我的活动, 2 管理, 3 超级管理
     const apply = () => {
       try {
-        if (!isAdmin) {
-          wx.hideTabBarItem({ index: 2 });
-        } else {
-          wx.showTabBarItem({ index: 2 });
-        }
-        if (!isSuper) {
-          wx.hideTabBarItem({ index: 3 });
-        } else {
-          wx.showTabBarItem({ index: 3 });
-        }
+        // Admin tab: only admins
+        if (isAdmin) wx.showTabBarItem({ index: 2 });
+        else wx.hideTabBarItem({ index: 2 });
+        // Super admin tab: only super admins (regular admins must NOT see it)
+        if (isSuper) wx.showTabBarItem({ index: 3 });
+        else wx.hideTabBarItem({ index: 3 });
       } catch (e) {
         // tabBar may not be ready on first launch
       }
     };
-    // Delay slightly to ensure tabBar is mounted
-    setTimeout(apply, 300);
-    setTimeout(apply, 1200);
+    // Apply now and retry to cover tabBar mount timing.
+    apply();
+    setTimeout(apply, 200);
+    setTimeout(apply, 800);
+    setTimeout(apply, 2000);
   },
 
   requireLogin() {
