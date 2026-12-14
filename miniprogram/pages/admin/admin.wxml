@@ -1,0 +1,41 @@
+<view class="container">
+  <view class="card">
+    <view class="section-title" style="margin-top:0;">管理中心</view>
+    <view class="muted">管理员可在此管理领队团队、查看用户与活动数据。</view>
+  </view>
+
+  <view class="card menu" bindtap="goLeaders">
+    <view class="menu-title">领队团队成员管理</view>
+    <view class="muted">任命 / 查看 / 罢免领队团队成员</view>
+  </view>
+
+  <view class="card menu" bindtap="goUsers">
+    <view class="menu-title">用户数据查看</view>
+    <view class="muted">查看注册用户信息</view>
+  </view>
+
+  <view class="card menu" bindtap="goActivities">
+    <view class="menu-title">活动数据查看</view>
+    <view class="muted">查看当前和历次活动、报名数据</view>
+  </view>
+
+  <view class="card">
+    <view class="section-title" style="margin-top:0;">待审核的活动发布申请</view>
+    <view wx:if="{{loading}}" class="muted">加载中...</view>
+    <view wx:if="{{!loading && pending.length===0}}" class="muted">暂无待审核申请</view>
+    <view wx:for="{{pending}}" wx:key="_id" class="pending-item">
+      <view class="row-between">
+        <view class="flex-1">
+          <view class="pending-title">{{item.title}}</view>
+          <view class="muted">领队：{{item.creatorName || '—'}} · {{item.startTime || ''}}</view>
+          <view class="muted">📍 {{item.location || ''}}</view>
+        </view>
+      </view>
+      <view class="actions">
+        <button class="btn-outline btn-small" size="mini" data-id="{{item._id}}" bindtap="openActivity">查看</button>
+        <button class="btn-primary btn-small" size="mini" data-id="{{item._id}}" bindtap="approve">通过</button>
+        <button class="btn-danger btn-small" size="mini" data-id="{{item._id}}" bindtap="reject">驳回</button>
+      </view>
+    </view>
+  </view>
+</view>

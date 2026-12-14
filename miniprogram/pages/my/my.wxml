@@ -1,0 +1,128 @@
+<view class="container">
+  <view class="card profile-card">
+    <view class="row">
+      <image class="avatar-lg" src="{{user.avatarUrl || '/images/avatar-default.png'}}" mode="aspectFill"></image>
+      <view class="flex-1 profile-info">
+        <view class="profile-name">{{user ? (user.nickName || '微信用户') : '未登录'}}</view>
+        <view class="muted" wx:if="{{user}}">
+          <text wx:if="{{user.isSuperAdmin}}" class="tag tag-red">超级管理员</text>
+          <text wx:elif="{{user.isAdmin}}" class="tag tag-blue">管理员</text>
+          <text wx:if="{{user.isLeader}}" class="tag tag-green">领队</text>
+          <text wx:if="{{!user.isAdmin && !user.isLeader}}" class="tag tag-gray">普通用户</text>
+        </view>
+        <view class="muted" wx:if="{{!user}}">登录后可报名和参与活动</view>
+      </view>
+      <view class="msg-entry" bindtap="goMessages" wx:if="{{user}}">
+        <view class="msg-icon">🔔</view>
+        <view class="msg-text">消息</view>
+        <view class="badge msg-badge" wx:if="{{unreadCount > 0}}">{{unreadCount}}</view>
+      </view>
+    </view>
+    <view class="login-row" wx:if="{{!user}}">
+      <button class="btn-primary" size="mini" bindtap="onLogin">微信快捷登录</button>
+    </view>
+    <view class="login-row" wx:if="{{user}}">
+      <button class="btn-outline btn-small" bindtap="goProfile">个人资料</button>
+      <button class="btn-outline btn-small" bindtap="refreshMe">刷新身份</button>
+    </view>
+  </view>
+
+  <view wx:if="{{user && user.isLeader}}" class="card create-card" bindtap="createActivity">
+    <view class="create-plus">＋</view>
+    <view>
+      <view class="create-title">创建单次活动</view>
+      <view class="muted">作为领队发起一次新的户外活动</view>
+    </view>
+  </view>
+
+  <view wx:if="{{!user}}" class="empty card">登录后可查看“我的活动”</view>
+
+  <block wx:if="{{user}}">
+    <!-- 主领队待申请 -->
+    <block wx:if="{{leaderDraft.length}}">
+      <view class="section-title">主领队待申请</view>
+      <view wx:for="{{leaderDraft}}" wx:key="_id" class="card activity-card" data-id="{{item._id}}" bindtap="openDetail">
+        <view class="row-between">
+          <view class="activity-title">{{item.title || '未命名活动'}}</view>
+          <text class="tag tag-gray">待申请</text>
+        </view>
+        <view class="meta">📅 {{item.startTime || '时间待定'}}  📍 {{item.location || '地点待定'}}</view>
+        <view class="meta muted" wx:if="{{item.status === 'rejected' && item.rejectReason}}">驳回原因：{{item.rejectReason}}</view>
+      </view>
+    </block>
+
+    <!-- 主领队申请中 -->
+    <block wx:if="{{leaderPending.length}}">
+      <view class="section-title">主领队申请中</view>
+      <view wx:for="{{leaderPending}}" wx:key="_id" class="card activity-card" data-id="{{item._id}}" bindtap="openDetail">
+        <view class="row-between">
+          <view class="activity-title">{{item.title}}</view>
+          <text class="tag tag-orange">审核中</text>
+        </view>
+        <view class="meta">📅 {{item.startTime || '时间待定'}}  📍 {{item.location || '地点待定'}}</view>
+      </view>
+    </block>
+
+    <!-- 主领队 -->
+    <block wx:if="{{leaderPublished.length}}">
+      <view class="section-title">主领队</view>
+      <view wx:for="{{leaderPublished}}" wx:key="_id" class="card activity-card" data-id="{{item._id}}" bindtap="openDetail">
+        <view class="row-between">
+          <view class="activity-title">{{item.title}}</view>
+          <text class="tag {{item.timePhase==='ended'?'tag-gray':(item.timePhase==='ongoing'?'tag-green':'tag-orange')}}">{{item.timePhase==='ended'?'已结束':(item.timePhase==='ongoing'?'进行中':'报名中')}}</text>
+        </view>
+        <view class="meta">📅 {{item.startTime || '时间待定'}}  📍 {{item.location || '地点待定'}}</view>
+      </view>
+    </block>
+
+    <!-- 副领队待同意 -->
+    <block wx:if="{{coInvited.length}}">
+      <view class="section-title">副领队待同意</view>
+      <view wx:for="{{coInvited}}" wx:key="_id" class="card activity-card" data-id="{{item._id}}" bindtap="openDetail">
+        <view class="row-between">
+          <view class="activity-title">{{item.title}}</view>
+          <text class="tag tag-orange">待同意</text>
+        </view>
+        <view class="meta">📅 {{item.startTime || '时间待定'}}  📍 {{item.location || '地点待定'}}</view>
+      </view>
+    </block>
+
+    <!-- 副领队 -->
+    <block wx:if="{{coAccepted.length}}">
+      <view class="section-title">副领队</view>
+      <view wx:for="{{coAccepted}}" wx:key="_id" class="card activity-card" data-id="{{item._id}}" bindtap="openDetail">
+        <view class="row-between">
+          <view class="activity-title">{{item.title}}</view>
+          <text class="tag tag-blue">副领队</text>
+        </view>
+        <view class="meta">📅 {{item.startTime || '时间待定'}}  📍 {{item.location || '地点待定'}}</view>
+      </view>
+    </block>
+
+    <!-- 队员申请中 -->
+    <block wx:if="{{memberPending.length}}">
+      <view class="section-title">队员申请中</view>
+      <view wx:for="{{memberPending}}" wx:key="_id" class="card activity-card" data-id="{{item._id}}" bindtap="openDetail">
+        <view class="row-between">
+          <view class="activity-title">{{item.title}}</view>
+          <text class="tag tag-orange">待审核</text>
+        </view>
+        <view class="meta">📅 {{item.startTime || '时间待定'}}  📍 {{item.location || '地点待定'}}</view>
+      </view>
+    </block>
+
+    <!-- 队员报名成功 -->
+    <block wx:if="{{memberApproved.length}}">
+      <view class="section-title">队员报名成功</view>
+      <view wx:for="{{memberApproved}}" wx:key="_id" class="card activity-card" data-id="{{item._id}}" bindtap="openDetail">
+        <view class="row-between">
+          <view class="activity-title">{{item.title}}</view>
+          <text class="tag tag-green">已报名</text>
+        </view>
+        <view class="meta">📅 {{item.startTime || '时间待定'}}  📍 {{item.location || '地点待定'}}</view>
+      </view>
+    </block>
+
+    <view wx:if="{{!hasAny}}" class="empty card">你还没有相关活动</view>
+  </block>
+</view>

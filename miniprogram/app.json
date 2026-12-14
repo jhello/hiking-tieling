@@ -1,0 +1,60 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/my/my",
+    "pages/activity-detail/activity-detail",
+    "pages/activity-edit/activity-edit",
+    "pages/disclaimer/disclaimer",
+    "pages/insurance/insurance",
+    "pages/signup/signup",
+    "pages/messages/messages",
+    "pages/admin/admin",
+    "pages/admin/leaders/leaders",
+    "pages/admin/users/users",
+    "pages/admin/activities/activities",
+    "pages/super-admin/super-admin",
+    "pages/profile/profile"
+  ],
+  "window": {
+    "navigationBarBackgroundColor": "#2E7D32",
+    "navigationBarTitleText": "铁岭户外",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#F5F7F5",
+    "backgroundTextStyle": "light"
+  },
+  "tabBar": {
+    "color": "#666666",
+    "selectedColor": "#2E7D32",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "black",
+    "list": [
+      {
+        "pagePath": "pages/index/index",
+        "text": "全部活动",
+        "iconPath": "images/tab-all.png",
+        "selectedIconPath": "images/tab-all-active.png"
+      },
+      {
+        "pagePath": "pages/my/my",
+        "text": "我的活动",
+        "iconPath": "images/tab-my.png",
+        "selectedIconPath": "images/tab-my-active.png"
+      },
+      {
+        "pagePath": "pages/admin/admin",
+        "text": "管理",
+        "iconPath": "images/tab-admin.png",
+        "selectedIconPath": "images/tab-admin-active.png"
+      },
+      {
+        "pagePath": "pages/super-admin/super-admin",
+        "text": "超级管理",
+        "iconPath": "images/tab-super.png",
+        "selectedIconPath": "images/tab-super-active.png"
+      }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents"
+}

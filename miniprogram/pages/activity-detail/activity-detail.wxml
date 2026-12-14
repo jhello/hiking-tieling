@@ -1,0 +1,159 @@
+<view class="container" wx:if="{{activity}}">
+  <view class="card">
+    <view class="row-between" style="align-items:flex-start;">
+      <view class="title">{{activity.title}}</view>
+      <text class="tag {{statusTagClass}}">{{statusLabel}}</text>
+    </view>
+    <view class="meta">📅 {{activity.startTime || '待定'}} <text wx:if="{{activity.endTime}}"> 至 {{activity.endTime}}</text></view>
+    <view class="meta">📍 {{activity.location || '待定'}}</view>
+    <view class="meta" wx:if="{{activity.gatherPlace}}">🚩 集合：{{activity.gatherPlace}} <text wx:if="{{activity.gatherTime}}">（{{activity.gatherTime}}）</text></view>
+    <view class="meta">👤 主领队：{{activity.creatorName || '—'}}</view>
+    <view class="meta" wx:if="{{activity.maxPeople}}">👥 人数上限：{{activity.maxPeople}}</view>
+    <view class="meta">
+      <text class="tag tag-gray" wx:if="{{activity.requireDisclaimer}}">需免责声明</text>
+      <text class="tag tag-gray" wx:if="{{activity.requireInsurance}}">需保险</text>
+      <text class="tag tag-gray" wx:if="{{!activity.isPublic}}">非公开</text>
+    </view>
+  </view>
+
+  <view class="card" wx:if="{{activity.coverImage}}">
+    <image class="cover" src="{{activity.coverImage}}" mode="widthFix" bindtap="previewCover"></image>
+  </view>
+
+  <view class="card">
+    <view class="section-title" style="margin-top:0;">活动详情</view>
+    <text class="desc" user-select="true">{{activity.description || '暂无详情'}}</text>
+  </view>
+
+  <view class="card" wx:if="{{activity.requireDisclaimer && activity.disclaimerText}}">
+    <view class="section-title" style="margin-top:0;">免责声明（摘要）</view>
+    <text class="desc muted">{{activity.disclaimerText}}</text>
+  </view>
+
+  <view class="card" wx:if="{{coLeaders && coLeaders.length}}">
+    <view class="section-title" style="margin-top:0;">副领队</view>
+    <view wx:for="{{coLeaders}}" wx:key="_id" class="person-row">
+      <image class="avatar" src="{{item.avatarUrl || '/images/avatar-default.png'}}" mode="aspectFill"></image>
+      <view class="flex-1">
+        <view>{{item.nickName || '微信用户'}}</view>
+        <view class="muted">{{item.status === 'accepted' ? '已加入' : (item.status === 'invited' ? '待同意' : item.status)}}</view>
+      </view>
+      <button wx:if="{{isCreator && item.status === 'invited'}}" class="btn-outline btn-small" size="mini" data-openid="{{item.userOpenid}}" bindtap="onCancelInvite">取消邀请</button>
+      <button wx:if="{{isCreator && item.status === 'accepted'}}" class="btn-danger btn-small" size="mini" data-openid="{{item.userOpenid}}" bindtap="onRemoveColeader">移除</button>
+    </view>
+  </view>
+
+  <!-- Creator actions (draft/rejected) -->
+  <view class="card" wx:if="{{isCreator && (activity.status === 'draft' || activity.status === 'rejected')}}">
+    <view class="section-title" style="margin-top:0;">主领队操作</view>
+    <button class="btn-primary" bindtap="editActivity">编辑活动</button>
+    <view style="height:16rpx;"></view>
+    <button class="btn-primary" style="background:#1565C0;" bindtap="submitForReview">提交发布申请</button>
+    <view style="height:16rpx;"></view>
+    <button class="btn-danger" bindtap="deleteActivity">删除活动</button>
+  </view>
+
+  <!-- Creator actions (pending_review) -->
+  <view class="card" wx:if="{{isCreator && activity.status === 'pending_review'}}">
+    <view class="section-title" style="margin-top:0;">主领队操作</view>
+    <view class="muted" style="margin-bottom:16rpx;">活动正在等待管理员审核，审核前不可编辑。</view>
+    <button class="btn-outline" bindtap="withdrawReview">撤回申请</button>
+  </view>
+
+  <!-- Creator actions (published) -->
+  <view class="card" wx:if="{{isCreator && activity.status === 'published'}}">
+    <view class="section-title" style="margin-top:0;">主领队操作</view>
+    <button class="btn-outline" bindtap="goInviteColeader">邀请副领队</button>
+    <view style="height:16rpx;"></view>
+    <button class="btn-outline" bindtap="finishActivity">标记活动已结束</button>
+    <view style="height:16rpx;"></view>
+    <button class="btn-danger" bindtap="cancelActivity">取消活动</button>
+  </view>
+
+  <!-- Co-leader invited actions -->
+  <view class="card" wx:if="{{myColeader && myColeader.status === 'invited'}}">
+    <view class="section-title" style="margin-top:0;">副领队邀请</view>
+    <view class="muted" style="margin-bottom:16rpx;">主领队邀请你担任本次活动副领队。</view>
+    <button class="btn-primary" bindtap="acceptColeader">同意担任副领队</button>
+    <view style="height:16rpx;"></view>
+    <button class="btn-outline" bindtap="declineColeader">拒绝</button>
+  </view>
+
+  <!-- Co-leader accepted actions -->
+  <view class="card" wx:if="{{myColeader && myColeader.status === 'accepted'}}">
+    <view class="section-title" style="margin-top:0;">副领队操作</view>
+    <view class="muted" style="margin-bottom:16rpx;">你是本次活动的副领队。</view>
+    <button class="btn-danger" bindtap="quitColeader">退出副领队</button>
+  </view>
+
+  <!-- User signup actions -->
+  <view class="card" wx:if="{{showSignupBlock}}">
+    <view class="section-title" style="margin-top:0;">报名</view>
+    <view wx:if="{{!user}}" class="muted" style="margin-bottom:16rpx;">请先登录后报名。</view>
+    <button wx:if="{{!user}}" class="btn-primary" bindtap="goLogin">去登录</button>
+
+    <block wx:if="{{user && !isCreator}}">
+      <view wx:if="{{!myRegistration || myRegistration.status === 'rejected' || myRegistration.status === 'quit' || myRegistration.status === 'removed'}}">
+        <view class="muted" style="margin-bottom:16rpx;" wx:if="{{myRegistration && myRegistration.status === 'rejected'}}">你之前的报名未通过，可重新申请。</view>
+        <view class="muted" style="margin-bottom:16rpx;" wx:if="{{myRegistration && myRegistration.status === 'quit'}}">你已退出本次活动，可重新报名。</view>
+        <view class="muted" style="margin-bottom:16rpx;" wx:if="{{myRegistration && myRegistration.status === 'removed'}}">你已被移出本次活动。</view>
+        <button class="btn-primary" bindtap="goSignup" wx:if="{{myRegistration && myRegistration.status !== 'removed'}}"> {{myRegistration ? '重新报名' : '我要报名'}} </button>
+        <button class="btn-primary" bindtap="goSignup" wx:if="{{!myRegistration}}">我要报名</button>
+      </view>
+
+      <view wx:if="{{myRegistration && myRegistration.status === 'pending'}}">
+        <view class="muted" style="margin-bottom:16rpx;">报名已提交，等待主领队审核。</view>
+        <button class="btn-outline" bindtap="goSignupEdit">查看/修改报名信息</button>
+        <view style="height:16rpx;"></view>
+        <button class="btn-danger" bindtap="cancelSignup">取消报名</button>
+      </view>
+
+      <view wx:if="{{myRegistration && myRegistration.status === 'approved'}}">
+        <view class="muted" style="margin-bottom:16rpx;">你已报名成功。</view>
+        <button class="btn-outline" bindtap="toggleMyReg">查看我的报名信息</button>
+        <view style="height:16rpx;"></view>
+        <button class="btn-danger" bindtap="cancelSignup">退出活动</button>
+      </view>
+    </block>
+  </view>
+
+  <!-- My registration detail -->
+  <view class="card" wx:if="{{showMyReg && myRegistration}}">
+    <view class="section-title" style="margin-top:0;">我的报名信息</view>
+    <view class="kv"><text class="k">姓名</text><text class="v">{{myRegistration.form.realName}}</text></view>
+    <view class="kv"><text class="k">性别</text><text class="v">{{myRegistration.form.gender}}</text></view>
+    <view class="kv"><text class="k">年龄</text><text class="v">{{myRegistration.form.age}}</text></view>
+    <view class="kv"><text class="k">是否带娃</text><text class="v">{{myRegistration.form.hasChild}}</text></view>
+    <view class="kv"><text class="k">血型</text><text class="v">{{myRegistration.form.bloodType}}</text></view>
+    <view class="kv"><text class="k">过敏及伤病史</text><text class="v">{{myRegistration.form.allergies || '无'}}</text></view>
+  </view>
+
+  <!-- Leader/Admin view registrations -->
+  <view class="card" wx:if="{{canSeeRegs}}">
+    <view class="section-title" style="margin-top:0;">报名名单（{{registrations.length}}）</view>
+    <view wx:if="{{!registrations.length}}" class="muted">暂无报名</view>
+    <view wx:for="{{registrations}}" wx:key="_id" class="reg-item">
+      <view class="row-between">
+        <view class="row" style="flex:1; min-width:0;">
+          <image class="avatar" src="{{item.userAvatar || '/images/avatar-default.png'}}" mode="aspectFill"></image>
+          <view style="margin-left:16rpx; min-width:0;">
+            <view class="reg-name">{{item.form.realName || item.userNickName || '用户'}}
+              <text class="tag {{item.status==='approved'?'tag-green':(item.status==='pending'?'tag-orange':'tag-gray')}}" style="margin-left:8rpx;">{{statusLabelMap[item.status] || item.status}}</text>
+            </view>
+            <view class="muted">{{item.form.gender}} {{item.form.age}} <text wx:if="{{item.form.hasChild}}">· 带娃:{{item.form.hasChild}}</text> <text wx:if="{{item.form.bloodType}}">· 血型:{{item.form.bloodType}}</text></view>
+          </view>
+        </view>
+      </view>
+      <view class="muted" style="margin-top:8rpx;">过敏/伤病史：{{item.form.allergies || '无'}}</view>
+      <view class="reg-actions" wx:if="{{isCreator && item.status === 'pending'}}">
+        <button class="btn-primary btn-small" size="mini" data-id="{{item._id}}" data-approve="true" bindtap="reviewReg">通过</button>
+        <button class="btn-danger btn-small" size="mini" data-id="{{item._id}}" data-approve="false" bindtap="reviewReg">拒绝</button>
+      </view>
+      <view class="reg-actions" wx:if="{{isCreator && item.status === 'approved'}}">
+        <button class="btn-danger btn-small" size="mini" data-id="{{item._id}}" bindtap="removeMember">移除队员</button>
+      </view>
+    </view>
+  </view>
+</view>
+
+<view wx:if="{{loading}}" class="loading-wrap">加载中...</view>

@@ -1,0 +1,16 @@
+<view class="container">
+  <view class="card">
+    <view class="section-title" style="margin-top:0;">活动列表（{{total}}）</view>
+    <view class="muted" style="margin-bottom:10rpx;">点击可查看详情与报名数据。</view>
+    <view wx:if="{{loading}}" class="muted">加载中...</view>
+    <view wx:for="{{list}}" wx:key="_id" class="item" data-id="{{item._id}}" bindtap="open">
+      <view class="row-between">
+        <view class="title">{{item.title || '未命名活动'}}</view>
+        <text class="tag {{statusClassMap[item.status] || 'tag-gray'}}">{{statusMap[item.status] || item.status}}</text>
+      </view>
+      <view class="muted">领队：{{item.creatorName || '—'}} · {{item.startTime || '时间待定'}}</view>
+      <view class="muted">📍 {{item.location || '—'}}</view>
+    </view>
+    <view wx:if="{{!loading && list.length===0}}" class="muted">暂无活动</view>
+  </view>
+</view>

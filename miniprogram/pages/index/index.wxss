@@ -1,0 +1,7 @@
+.hero { background: linear-gradient(135deg, #2E7D32, #66BB6A); color: #fff; }
+.hero-title { font-size: 40rpx; font-weight: 700; margin-bottom: 8rpx; }
+.hero-sub { font-size: 24rpx; opacity: 0.92; }
+.activity-card { padding: 24rpx; }
+.activity-title { font-size: 32rpx; font-weight: 600; color: #1f2d1f; flex: 1; margin-right: 16rpx; }
+.meta { font-size: 24rpx; color: #555; margin-top: 10rpx; }
+.ended { opacity: 0.78; }

@@ -1,0 +1,3 @@
+.person-row { display:flex; align-items:center; padding: 16rpx 0; border-bottom: 1rpx solid #f0f0f0; }
+.person-row:last-child { border-bottom: none; }
+.name { font-size: 28rpx; font-weight: 500; margin-bottom: 6rpx; }

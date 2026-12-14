@@ -1,0 +1,7 @@
+.picker-value { color: #333; }
+.switch-row { display: flex; align-items: center; padding: 10rpx 0; }
+.image-row { display: flex; align-items: flex-start; gap: 20rpx; }
+.cover-preview { width: 200rpx; height: 200rpx; border-radius: 12rpx; background: #eee; }
+.image-actions { display: flex; flex-direction: column; gap: 12rpx; }
+.person-row { display: flex; align-items: center; padding: 16rpx 0; border-bottom: 1rpx solid #f0f0f0; }
+.person-row:last-child { border-bottom: none; }

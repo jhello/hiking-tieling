@@ -1,0 +1,6 @@
+.menu { padding: 28rpx; }
+.menu-title { font-size: 32rpx; font-weight: 600; margin-bottom: 8rpx; color: #1f2d1f; }
+.pending-item { padding: 20rpx 0; border-bottom: 1rpx solid #f0f0f0; }
+.pending-item:last-child { border-bottom: none; }
+.pending-title { font-size: 30rpx; font-weight: 500; margin-bottom: 6rpx; }
+.actions { margin-top: 12rpx; display: flex; gap: 8rpx; flex-wrap: wrap; }

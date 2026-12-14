@@ -1,0 +1,4 @@
+.link-box { background: #F8FAF8; border: 1rpx solid #E0E4E0; border-radius: 10rpx; padding: 20rpx; }
+.link-label { font-size: 24rpx; color: #666; margin-bottom: 8rpx; }
+.link-text { font-size: 26rpx; color: #1565C0; word-break: break-all; }
+.shot { width: 100%; border-radius: 10rpx; background: #eee; }

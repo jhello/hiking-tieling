@@ -1,0 +1,46 @@
+<view class="container">
+  <view class="hero card">
+    <view class="hero-title">铁岭户外</view>
+    <view class="hero-sub">发现活动 · 安全出行 · 一起走进山野</view>
+  </view>
+
+  <view wx:if="{{loading}}" class="loading-wrap">加载中...</view>
+
+  <block wx:if="{{!loading}}">
+    <view class="section-title">进行中</view>
+    <view wx:if="{{ongoing.length === 0}}" class="empty card">暂无进行中的活动</view>
+    <view wx:for="{{ongoing}}" wx:key="_id" class="card activity-card" data-id="{{item._id}}" bindtap="openDetail">
+      <view class="row-between">
+        <view class="activity-title">{{item.title}}</view>
+        <text class="tag tag-green">进行中</text>
+      </view>
+      <view class="meta">📅 {{item.startTime || '时间待定'}} <text wx:if="{{item.endTime}}"> - {{item.endTime}}</text></view>
+      <view class="meta">📍 {{item.location || '地点待定'}}</view>
+      <view class="meta muted">领队：{{item.creatorName || '—'}}</view>
+    </view>
+
+    <view class="section-title">报名中</view>
+    <view wx:if="{{upcoming.length === 0}}" class="empty card">暂无报名中的活动</view>
+    <view wx:for="{{upcoming}}" wx:key="_id" class="card activity-card" data-id="{{item._id}}" bindtap="openDetail">
+      <view class="row-between">
+        <view class="activity-title">{{item.title}}</view>
+        <text class="tag tag-orange">报名中</text>
+      </view>
+      <view class="meta">📅 {{item.startTime || '时间待定'}} <text wx:if="{{item.endTime}}"> - {{item.endTime}}</text></view>
+      <view class="meta">📍 {{item.location || '地点待定'}}</view>
+      <view class="meta muted">领队：{{item.creatorName || '—'}} <text wx:if="{{item.maxPeople}}"> · 限{{item.maxPeople}}人</text></view>
+    </view>
+
+    <view class="section-title">已结束</view>
+    <view wx:if="{{ended.length === 0}}" class="empty card">暂无已结束的活动</view>
+    <view wx:for="{{ended}}" wx:key="_id" class="card activity-card ended" data-id="{{item._id}}" bindtap="openDetail">
+      <view class="row-between">
+        <view class="activity-title">{{item.title}}</view>
+        <text class="tag tag-gray">已结束</text>
+      </view>
+      <view class="meta">📅 {{item.startTime || '时间待定'}}</view>
+      <view class="meta">📍 {{item.location || '地点待定'}}</view>
+      <view class="meta muted">领队：{{item.creatorName || '—'}}</view>
+    </view>
+  </block>
+</view>

@@ -1,0 +1,124 @@
+<view class="container">
+  <view wx:if="{{mode === 'invite'}}" class="card">
+    <view class="section-title" style="margin-top:0;">邀请副领队</view>
+    <view class="muted" style="margin-bottom:16rpx;">从领队团队成员中选择邀请（仅显示领队身份用户）。</view>
+    <view wx:if="{{leadersLoading}}" class="muted">加载中...</view>
+    <view wx:if="{{!leadersLoading && leaders.length === 0}}" class="muted">暂无可邀请的领队成员</view>
+    <view wx:for="{{leaders}}" wx:key="_id" class="person-row">
+      <image class="avatar" src="{{item.avatarUrl || '/images/avatar-default.png'}}" mode="aspectFill"></image>
+      <view class="flex-1" style="margin-left:16rpx;">
+        <view>{{item.nickName || '微信用户'}}</view>
+        <view class="muted">领队</view>
+      </view>
+      <button class="btn-primary btn-small" size="mini" data-openid="{{item._openid}}" data-userid="{{item._id}}" data-name="{{item.nickName}}" bindtap="inviteOne">邀请</button>
+    </view>
+  </view>
+
+  <block wx:if="{{mode !== 'invite'}}">
+    <view class="card">
+      <view class="section-title" style="margin-top:0;">{{isEdit ? '编辑活动' : '创建活动'}}</view>
+
+      <view class="form-group">
+        <text class="form-label required">活动名称</text>
+        <input class="form-input" placeholder="例如：铁岭龙首山徒步" value="{{form.title}}" data-field="title" bindinput="onInput" />
+      </view>
+
+      <view class="form-group">
+        <text class="form-label required">开始时间</text>
+        <picker mode="multiSelector" value="{{startPickerIndex}}" range="{{dateTimeRange}}" bindchange="onStartChange" bindcolumnchange="onDateTimeColumnChange">
+          <view class="form-input picker-value">{{form.startTime || '请选择开始时间'}}</view>
+        </picker>
+      </view>
+
+      <view class="form-group">
+        <text class="form-label">结束时间</text>
+        <picker mode="multiSelector" value="{{endPickerIndex}}" range="{{dateTimeRange}}" bindchange="onEndChange" bindcolumnchange="onDateTimeColumnChange">
+          <view class="form-input picker-value">{{form.endTime || '请选择结束时间（可选）'}}</view>
+        </picker>
+      </view>
+
+      <view class="form-group">
+        <text class="form-label required">地点</text>
+        <input class="form-input" placeholder="活动地点" value="{{form.location}}" data-field="location" bindinput="onInput" />
+      </view>
+
+      <view class="form-group">
+        <text class="form-label">集合地点</text>
+        <input class="form-input" placeholder="可选" value="{{form.gatherPlace}}" data-field="gatherPlace" bindinput="onInput" />
+      </view>
+
+      <view class="form-group">
+        <text class="form-label">人数上限</text>
+        <input class="form-input" type="number" placeholder="可选，0表示不限" value="{{form.maxPeople}}" data-field="maxPeople" bindinput="onInput" />
+      </view>
+
+      <view class="form-group">
+        <text class="form-label">详细信息</text>
+        <textarea class="form-textarea" maxlength="2000" placeholder="活动说明、路线、装备、注意事项等（最多2000字）" value="{{form.description}}" data-field="description" bindinput="onInput"></textarea>
+        <view class="form-hint">{{descCount}}/2000</view>
+      </view>
+
+      <view class="form-group">
+        <text class="form-label">活动图片（最多1张）</text>
+        <view class="image-row">
+          <image wx:if="{{form.coverImage}}" class="cover-preview" src="{{form.coverImage}}" mode="aspectFill" bindtap="previewCover"></image>
+          <view class="image-actions">
+            <button class="btn-outline btn-small" size="mini" bindtap="chooseImage">{{form.coverImage ? '更换图片' : '上传图片'}}</button>
+            <button wx:if="{{form.coverImage}}" class="btn-danger btn-small" size="mini" bindtap="removeImage">移除</button>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="section-title" style="margin-top:0;">报名设置</view>
+
+      <view class="switch-row">
+        <view class="flex-1">
+          <view>是否公开活动</view>
+          <view class="muted">公开后所有人可在“全部活动”中看到</view>
+        </view>
+        <switch checked="{{form.isPublic}}" data-field="isPublic" bindchange="onSwitch" color="#2E7D32" />
+      </view>
+
+      <view class="form-group" wx:if="{{!form.isPublic}}">
+        <text class="form-label">可见用户OpenID列表（逗号分隔，可选）</text>
+        <textarea class="form-textarea" style="min-height:120rpx;" placeholder="非公开时可填写允许查看的用户openid，逗号分隔" value="{{visibleUserIdsText}}" data-field="visibleUserIdsText" bindinput="onInput"></textarea>
+        <view class="form-hint">简化处理：非公开活动可在此填写可见用户openid。留空则仅自己和管理员可见。</view>
+      </view>
+
+      <view class="divider"></view>
+
+      <view class="switch-row">
+        <view class="flex-1">
+          <view>强制免责声明</view>
+          <view class="muted">报名时需阅读并手写签名</view>
+        </view>
+        <switch checked="{{form.requireDisclaimer}}" data-field="requireDisclaimer" bindchange="onSwitch" color="#2E7D32" />
+      </view>
+      <view class="form-group" wx:if="{{form.requireDisclaimer}}">
+        <text class="form-label">免责声明全文</text>
+        <textarea class="form-textarea" maxlength="5000" placeholder="填写免责声明内容" value="{{form.disclaimerText}}" data-field="disclaimerText" bindinput="onInput"></textarea>
+      </view>
+
+      <view class="divider"></view>
+
+      <view class="switch-row">
+        <view class="flex-1">
+          <view>强制保险</view>
+          <view class="muted">报名时需上传保险购买截图</view>
+        </view>
+        <switch checked="{{form.requireInsurance}}" data-field="requireInsurance" bindchange="onSwitch" color="#2E7D32" />
+      </view>
+      <view class="form-group" wx:if="{{form.requireInsurance}}">
+        <text class="form-label">保险链接</text>
+        <input class="form-input" placeholder="https://..." value="{{form.insuranceLink}}" data-field="insuranceLink" bindinput="onInput" />
+      </view>
+    </view>
+
+    <view class="footer-actions">
+      <button class="btn-primary" bindtap="save">保存</button>
+      <button class="btn-outline" bindtap="saveAndSubmit" wx:if="{{!isEdit || canSubmit}}">保存并提交审核</button>
+    </view>
+  </block>
+</view>

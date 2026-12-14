@@ -1,0 +1,42 @@
+<view class="container">
+  <view class="card">
+    <view class="section-title" style="margin-top:0;">个人资料</view>
+    <view class="form-group">
+      <text class="form-label">昵称</text>
+      <input class="form-input" value="{{form.nickName}}" data-field="nickName" bindinput="onInput" />
+    </view>
+    <view class="form-group">
+      <text class="form-label">身份证姓名</text>
+      <input class="form-input" value="{{form.realName}}" data-field="realName" bindinput="onInput" />
+    </view>
+    <view class="form-group">
+      <text class="form-label">性别</text>
+      <radio-group class="radio-group" data-field="gender" bindchange="onRadio">
+        <label class="radio-item"><radio value="男" checked="{{form.gender==='男'}}" color="#2E7D32" />男</label>
+        <label class="radio-item"><radio value="女" checked="{{form.gender==='女'}}" color="#2E7D32" />女</label>
+      </radio-group>
+    </view>
+    <view class="form-group">
+      <text class="form-label">年龄</text>
+      <input class="form-input" type="number" value="{{form.age}}" data-field="age" bindinput="onInput" />
+    </view>
+    <view class="form-group">
+      <text class="form-label">是否带娃</text>
+      <radio-group class="radio-group" data-field="hasChild" bindchange="onRadio">
+        <label class="radio-item"><radio value="是" checked="{{form.hasChild==='是'}}" color="#2E7D32" />是</label>
+        <label class="radio-item"><radio value="否" checked="{{form.hasChild==='否'}}" color="#2E7D32" />否</label>
+      </radio-group>
+    </view>
+    <view class="form-group">
+      <text class="form-label">血型</text>
+      <picker mode="selector" range="{{bloodOptions}}" value="{{bloodIndex}}" bindchange="onBloodChange">
+        <view class="form-input">{{form.bloodType || '请选择'}}</view>
+      </picker>
+    </view>
+    <view class="form-group">
+      <text class="form-label">过敏及伤病史</text>
+      <textarea class="form-textarea" value="{{form.allergies}}" data-field="allergies" bindinput="onInput"></textarea>
+    </view>
+    <button class="btn-primary" bindtap="save">保存</button>
+  </view>
+</view>
