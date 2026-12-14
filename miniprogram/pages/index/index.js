@@ -12,15 +12,19 @@ Page({
 
   onShow() {
     if (typeof this.getTabBar === 'function' && this.getTabBar()) { this.getTabBar().refresh(); }
-    this.load();
+    const silent = !!this._loadedOnce;
+    this.load({ silent });
+    this._loadedOnce = true;
   },
 
   onPullDownRefresh() {
-    this.load().finally(() => wx.stopPullDownRefresh());
+    this.load({ silent: false }).finally(() => wx.stopPullDownRefresh());
   },
 
-  load() {
-    this.setData({ loading: this.data.ongoing.length + this.data.upcoming.length + this.data.ended.length === 0 });
+  load(options = {}) {
+    const hasData = this.data.ongoing.length + this.data.upcoming.length + this.data.ended.length > 0;
+    const silent = options.silent !== undefined ? options.silent : hasData;
+    if (!hasData) this.setData({ loading: true });
     return api.listPublicActivities().then(res => {
       const list = res.data || [];
       const ongoing = list.filter(a => a.timePhase === 'ongoing' && a.status === 'published');
@@ -30,7 +34,8 @@ Page({
       this.setData({ ongoing, upcoming, ended, loading: false });
     }).catch(err => {
       this.setData({ loading: false });
-      showError(err, '加载失败');
+      if (!silent) showError(err, '加载失败');
+      else console.error('加载活动失败', err);
     });
   },
 

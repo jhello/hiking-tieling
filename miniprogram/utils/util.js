@@ -47,8 +47,25 @@ const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
 const showError = (err, fallback) => {
   console.error(err);
-  const msg = (err && (err.message || err.errMsg || (err.result && err.result.msg))) || fallback || '操作失败';
-  wx.showToast({ title: String(msg).slice(0, 20), icon: 'none' });
+  let msg = '';
+  if (err && err.result && err.result.msg) msg = err.result.msg;
+  else if (err && err.message) msg = err.message;
+  else if (err && err.errMsg) msg = String(err.errMsg);
+  msg = String(msg || '');
+
+  const raw = msg;
+  msg = msg.replace(/^cloud\.callFunction:(fail|error)\s*/i, '').trim();
+  if (/FunctionName parameter could not be found|function not found/i.test(raw)) {
+    msg = '云函数未部署，请先部署云函数';
+  } else if (/collection not exist|database collection not exists|DATABASE_COLLECTION_NOT_EXIST/i.test(raw)) {
+    msg = '数据库集合未创建';
+  } else if (/not exist.*env|invalid env/i.test(raw)) {
+    msg = '云环境ID未配置或无效';
+  } else if (!msg) {
+    msg = fallback || '操作失败';
+  }
+  // Keep toast short to avoid WeChat truncation; full detail is in console.
+  wx.showToast({ title: msg.slice(0, 20), icon: 'none', duration: 2500 });
 };
 
 module.exports = {
