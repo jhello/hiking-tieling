@@ -5,6 +5,7 @@ const app = getApp();
 Page({
   data: { loading: true, admins: [], keyword: '', searchResults: [] },
   onShow() {
+    if (typeof this.getTabBar === 'function' && this.getTabBar()) { this.getTabBar().refresh(); }
     app.onReady(() => {
       if (!app.globalData.user || !app.globalData.user.isSuperAdmin) {
         this.setData({ admins: [], loading: false });

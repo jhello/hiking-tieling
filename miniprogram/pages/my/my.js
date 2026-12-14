@@ -17,6 +17,7 @@ Page({
   },
 
   onShow() {
+    if (typeof this.getTabBar === 'function' && this.getTabBar()) { this.getTabBar().refresh(); }
     app.onReady(() => {
       this.setData({ user: app.globalData.user });
       if (app.globalData.user) {
@@ -41,28 +42,33 @@ Page({
     });
   },
 
+  refreshTabBar() { if (typeof this.getTabBar==='function' && this.getTabBar()) this.getTabBar().refresh(); },
+
   onLogin() {
     wx.getUserProfile({
       desc: '用于完善昵称和头像',
       success: (res) => {
         wx.showLoading({ title: '登录中' });
         api.loginUpdate(res.userInfo).then(r => {
-          return app.refreshUser();
+          const user = (r && r.data) || null;
+          if (user) {
+            app.setLoggedInUser(user);
+          } else {
+            return app.refreshUser().then(u => {
+              return app.setLoggedInUser(u);
+            });
+          }
+          return app.globalData.user;
         }).then(user => {
-          this.setData({ user });
-          this.loadMine();
-          this.loadUnread();
+          this.setData({ user: app.globalData.user });
+          this.refreshTabBar();
+          if (app.globalData.user) { this.loadMine(); this.loadUnread(); }
           wx.showToast({ title: '登录成功' });
         }).catch(err => showError(err, '登录失败'))
           .finally(() => wx.hideLoading());
       },
       fail: () => {
-        // Still ensure bootstrap user exists
-        wx.showLoading({ title: '登录中' });
-        app.refreshUser().then(user => {
-          this.setData({ user });
-          if (user) { this.loadMine(); this.loadUnread(); }
-        }).finally(() => wx.hideLoading());
+        wx.showToast({ title: '需要授权才能登录', icon: 'none' });
       }
     });
   },
@@ -72,7 +78,9 @@ Page({
     app.refreshUser().then(user => {
       this.setData({ user });
       app._applyTabBar();
+      this.refreshTabBar();
       if (user) { this.loadMine(); this.loadUnread(); }
+      else { this.clearLists(); }
       wx.showToast({ title: '已刷新' });
     }).catch(err => showError(err)).finally(() => wx.hideLoading());
   },

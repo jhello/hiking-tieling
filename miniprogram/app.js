@@ -1,6 +1,7 @@
 App({
   globalData: {
-    user: null,
+    user: null,      // logged-in user (has profile)
+    account: null,   // raw account record
     openid: '',
     ready: false,
     readyCallbacks: []
@@ -21,23 +22,31 @@ App({
   },
 
   bootstrap() {
+    // Never auto-login. User becomes logged in only after explicit login action in this session.
+    const finish = () => {
+      this.globalData.ready = true;
+      this._applyTabBar();
+      this.globalData.readyCallbacks.forEach(cb => { try { cb(this.globalData.user); } catch (e) {} });
+      this.globalData.readyCallbacks = [];
+    };
+
+    this.globalData.user = null;
+    this.globalData.account = null;
+    this.globalData.openid = '';
+
     wx.cloud.callFunction({ name: 'bootstrap' })
       .then(res => {
         const data = (res.result && res.result.data) || {};
-        this.globalData.user = data.user || null;
+        this.globalData.account = data.user || null;
         this.globalData.openid = data.openid || '';
-        this.globalData.ready = true;
-        this._applyTabBar();
-        this.globalData.readyCallbacks.forEach(cb => { try { cb(this.globalData.user); } catch (e) {} });
-        this.globalData.readyCallbacks = [];
+        this.globalData.user = null; // always require explicit login
+        finish();
       })
       .catch(err => {
         console.error('bootstrap failed', err);
+        this.globalData.account = null;
         this.globalData.user = null;
-        this.globalData.ready = true;
-        this._applyTabBar();
-        this.globalData.readyCallbacks.forEach(cb => { try { cb(null); } catch (e) {} });
-        this.globalData.readyCallbacks = [];
+        finish();
       });
   },
 
@@ -52,35 +61,42 @@ App({
   refreshUser() {
     return wx.cloud.callFunction({ name: 'user', data: { action: 'getMe' } })
       .then(res => {
-        const user = (res.result && res.result.data) || null;
-        this.globalData.user = user;
+        const account = (res.result && res.result.data) || null;
+        this.globalData.account = account;
+        // Only refresh if already logged in this session.
+        if (this.globalData.user) {
+          this.globalData.user = account;
+        }
         this._applyTabBar();
-        return user;
+        return this.globalData.user;
       });
   },
 
+  setLoggedInUser(user) {
+    this.globalData.account = user || null;
+    this.globalData.user = user || null;
+    this._applyTabBar();
+    return this.globalData.user;
+  },
+
+  logoutLocal() {
+    this.globalData.user = null;
+    this._applyTabBar();
+  },
+
   _applyTabBar() {
-    const user = this.globalData.user;
-    const isAdmin = !!(user && user.isAdmin);
-    const isSuper = !!(user && user.isSuperAdmin);
-    // tab indices: 0 全部活动, 1 我的活动, 2 管理, 3 超级管理
-    const apply = () => {
-      try {
-        // Admin tab: only admins
-        if (isAdmin) wx.showTabBarItem({ index: 2 });
-        else wx.hideTabBarItem({ index: 2 });
-        // Super admin tab: only super admins (regular admins must NOT see it)
-        if (isSuper) wx.showTabBarItem({ index: 3 });
-        else wx.hideTabBarItem({ index: 3 });
-      } catch (e) {
-        // tabBar may not be ready on first launch
+    // Custom tab-bar reads app.globalData.user on each page show.
+    // This method remains as a compatibility hook and refresh trigger.
+    try {
+      const pages = getCurrentPages();
+      const page = pages[pages.length - 1];
+      if (page && typeof page.getTabBar === 'function') {
+        const tabBar = page.getTabBar();
+        if (tabBar && typeof tabBar.refresh === 'function') tabBar.refresh();
       }
-    };
-    // Apply now and retry to cover tabBar mount timing.
-    apply();
-    setTimeout(apply, 200);
-    setTimeout(apply, 800);
-    setTimeout(apply, 2000);
+    } catch (e) {
+      // ignore
+    }
   },
 
   requireLogin() {

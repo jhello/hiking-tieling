@@ -5,6 +5,7 @@ page {
   line-height: 1.5;
   box-sizing: border-box;
   font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", "PingFang SC", "Microsoft YaHei", sans-serif;
+  padding-bottom: calc(120rpx + env(safe-area-inset-bottom));
 }
 .container {
   padding: 24rpx;

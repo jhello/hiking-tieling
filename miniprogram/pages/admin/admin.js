@@ -5,6 +5,7 @@ const app = getApp();
 Page({
   data: { loading: true, pending: [] },
   onShow() {
+    if (typeof this.getTabBar === 'function' && this.getTabBar()) { this.getTabBar().refresh(); }
     app.onReady(() => {
       const user = app.globalData.user;
       if (!user || !user.isAdmin) {
