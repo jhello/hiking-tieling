@@ -13,7 +13,7 @@ App({
       return;
     }
     wx.cloud.init({
-      // env: 'your-env-id', // 请在此填入你的云开发环境ID
+      env: 'immense-bat-d4goieg2v82e991a0', // 请在此填入你的云开发环境ID
       traceUser: true
     });
     // Hide admin tabs by default until user role is known.
