@@ -8,7 +8,9 @@ Page({
     app.onReady(() => {
       const user = app.globalData.user;
       if (!user || !user.isAdmin) {
+        this.setData({ pending: [], loading: false });
         wx.showToast({ title: '仅管理员可访问', icon: 'none' });
+        setTimeout(() => wx.switchTab({ url: '/pages/my/my' }), 300);
         return;
       }
       this.load();

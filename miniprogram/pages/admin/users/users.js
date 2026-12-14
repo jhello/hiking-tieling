@@ -6,7 +6,7 @@ Page({
   data: { loading: true, list: [], total: 0, keyword: '' },
   onShow() {
     app.onReady(() => {
-      if (!app.globalData.user || !app.globalData.user.isAdmin) { wx.showToast({ title: '无权限', icon: 'none' }); return; }
+      if (!app.globalData.user || !app.globalData.user.isAdmin) { wx.showToast({ title: '无权限', icon: 'none' }); setTimeout(()=>wx.navigateBack(),300); return; }
       this.load();
     });
   },

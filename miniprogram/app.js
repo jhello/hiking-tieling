@@ -15,6 +15,8 @@ App({
       // env: 'your-env-id', // 请在此填入你的云开发环境ID
       traceUser: true
     });
+    // Hide admin tabs by default until user role is known.
+    this._applyTabBar();
     this.bootstrap();
   },
 
@@ -31,7 +33,9 @@ App({
       })
       .catch(err => {
         console.error('bootstrap failed', err);
+        this.globalData.user = null;
         this.globalData.ready = true;
+        this._applyTabBar();
         this.globalData.readyCallbacks.forEach(cb => { try { cb(null); } catch (e) {} });
         this.globalData.readyCallbacks = [];
       });
