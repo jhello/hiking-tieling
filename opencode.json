@@ -1,0 +1,11 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "cloudbase": {
+        "type": "remote",
+        "url": "https://tcb-api.cloud.tencent.com/mcp/v1"
+      }
+    }
+  }
+}
