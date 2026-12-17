@@ -430,9 +430,8 @@ async function main() {
       const reg = st.data.registrations.list[0];
       await callCF(mp, 'test_seed', { action: 'patch', collection: 'registrations', id: reg._id, data: { activityId: act._id } });
       const r = await callBiz(mp, 'registration', { action: 'submit', activityId: act._id, form: { realName: '报名用户', gender: '男', age: '30', hasChild: '否', bloodType: 'A', allergies: '无' } });
-      // NOTE: current cloud function does NOT enforce maxPeople capacity.
-      assert(r && r.ok === false, 'KNOWN_GAP: submit succeeded despite full capacity (maxPeople not enforced). result=' + JSON.stringify(r));
-      return 'rejected: ' + (r.msg || '');
+      assert(r && r.ok === false, 'full activity should reject: ' + JSON.stringify(r));
+      return r.msg || 'rejected';
     });
 
     await runCase(results, mp, 'G-02', '非公开活动对非白名单用户不可见', async () => {
@@ -516,6 +515,181 @@ async function main() {
     });
 
     // More cases can be appended here; remaining are marked SKIP for now when not automated.
+
+    await runCase(results, mp, 'B-08', '普通用户无权任命领队（云函数）', async () => {
+      await seed(mp, {
+        reset: true,
+        currentUser: { nickName: '普通用户', realName: '普通', isAdmin: false, isSuperAdmin: false, isLeader: false },
+        docs: { users: [user('目标', 'openid_t2', { isLeader: false })] }
+      });
+      const st = await getState(mp);
+      const target = find(st.data.users.list, u => u._openid === 'openid_t2', '目标');
+      const r = await callBiz(mp, 'admin', { action: 'appointLeader', userId: target._id });
+      assert(r && r.ok === false, 'should be denied: ' + JSON.stringify(r));
+      return r.msg || 'denied';
+    });
+
+    await runCase(results, mp, 'C-03', '管理员审核通过活动（云函数）', async () => {
+      await seed(mp, {
+        reset: true,
+        currentUser: { nickName: '管理员', realName: '管理员', isAdmin: true, isSuperAdmin: false, isLeader: true },
+        docs: {
+          users: [user('领队', 'openid_leader', { isLeader: true })],
+          activities: [activity('待审活动', 'openid_leader', { status: 'pending_review', isPublic: true })]
+        }
+      });
+      const st = await getState(mp);
+      const act = find(st.data.activities.list, a => a.title === '待审活动', '活动');
+      const r = await callBiz(mp, 'admin', { action: 'reviewActivity', activityId: act._id, approve: true, reason: '' });
+      assert(r && r.ok, 'review approve failed: ' + JSON.stringify(r));
+      const st2 = await getState(mp);
+      const after = find(st2.data.activities.list, a => a._id === act._id, '活动after');
+      assert(after.status === 'published', 'status should be published: ' + after.status);
+      const msg = st2.data.messages.list.find(m => m.toOpenid === 'openid_leader' && m.type === 'activity_result');
+      assert(msg, 'leader should receive review result message');
+      return 'status=' + after.status + ' msg=' + (msg && msg.title);
+    });
+
+    await runCase(results, mp, 'C-04', '管理员驳回活动（云函数）', async () => {
+      await seed(mp, {
+        reset: true,
+        currentUser: { nickName: '管理员', realName: '管理员', isAdmin: true, isSuperAdmin: false, isLeader: true },
+        docs: {
+          users: [user('领队', 'openid_leader', { isLeader: true })],
+          activities: [activity('待驳回活动', 'openid_leader', { status: 'pending_review', isPublic: true })]
+        }
+      });
+      const st = await getState(mp);
+      const act = find(st.data.activities.list, a => a.title === '待驳回活动', '活动');
+      const r = await callBiz(mp, 'admin', { action: 'reviewActivity', activityId: act._id, approve: false, reason: '信息不完整' });
+      assert(r && r.ok, 'review reject failed: ' + JSON.stringify(r));
+      const st2 = await getState(mp);
+      const after = find(st2.data.activities.list, a => a._id === act._id, '活动after');
+      assert(after.status === 'rejected', 'status should be rejected: ' + after.status);
+      const msg = st2.data.messages.list.find(m => m.toOpenid === 'openid_leader' && m.type === 'activity_result');
+      assert(msg, 'leader should receive reject message');
+      return 'status=' + after.status + ' reason=' + (after.rejectReason || '');
+    });
+
+    await runCase(results, mp, 'D-03', '主领队提交活动审核（云函数）', async () => {
+      await seed(mp, {
+        reset: true,
+        currentUser: { nickName: '主领队', realName: '主领队', isAdmin: false, isSuperAdmin: false, isLeader: true },
+        docs: {
+          users: [user('管理员', 'openid_admin', { isAdmin: true, isLeader: true })]
+        }
+      });
+      const st = await getState(mp);
+      const myOpenid = st.data.openid;
+      await callCF(mp, 'test_seed', { action: 'create', docs: { activities: [
+        activity('草稿活动', myOpenid, { status: 'draft', isPublic: true })
+      ] } });
+      const st2 = await getState(mp);
+      const act = find(st2.data.activities.list, a => a.title === '草稿活动', '活动');
+      const r = await callBiz(mp, 'activity', { action: 'submitForReview', activityId: act._id });
+      assert(r && r.ok, 'submitForReview failed: ' + JSON.stringify(r));
+      const st3 = await getState(mp);
+      const after = find(st3.data.activities.list, a => a._id === act._id, '活动after');
+      assert(after.status === 'pending_review', 'status should be pending_review: ' + after.status);
+      return 'status=' + after.status;
+    });
+
+    await runCase(results, mp, 'D-08', '主领队取消已发布活动（云函数）', async () => {
+      await seed(mp, {
+        reset: true,
+        currentUser: { nickName: '主领队', realName: '主领队', isAdmin: false, isSuperAdmin: false, isLeader: true }
+      });
+      const st = await getState(mp);
+      await callCF(mp, 'test_seed', { action: 'create', docs: { activities: [
+        activity('要取消的活动', st.data.openid, { status: 'published', isPublic: true })
+      ] } });
+      const st2 = await getState(mp);
+      const act = find(st2.data.activities.list, a => a.title === '要取消的活动', '活动');
+      const r = await callBiz(mp, 'activity', { action: 'cancelActivity', activityId: act._id, reason: '天气原因' });
+      assert(r && r.ok, 'cancelActivity failed: ' + JSON.stringify(r));
+      const st3 = await getState(mp);
+      const after = find(st3.data.activities.list, a => a._id === act._id, '活动after');
+      assert(after.status === 'cancelled', 'status should be cancelled: ' + after.status);
+      return 'status=' + after.status;
+    });
+
+    await runCase(results, mp, 'F-06', '取消报名（云函数）', async () => {
+      await seed(mp, {
+        reset: true,
+        currentUser: { nickName: '报名用户', realName: '报名用户', isAdmin: false, isSuperAdmin: false, isLeader: false },
+        docs: {
+          users: [user('领队', 'openid_leader', { isLeader: true })],
+          activities: [activity('可取消活动', 'openid_leader', { isPublic: true, status: 'published', maxPeople: 10 })]
+        }
+      });
+      const st = await getState(mp);
+      const act = find(st.data.activities.list, a => a.title === '可取消活动', '活动');
+      const sub = await callBiz(mp, 'registration', { action: 'submit', activityId: act._id, form: { realName: '报名用户', gender: '男', age: '30', hasChild: '否', bloodType: 'A', allergies: '无' } });
+      assert(sub && sub.ok, 'submit failed: ' + JSON.stringify(sub));
+      const cancel = await callBiz(mp, 'registration', { action: 'cancelMine', activityId: act._id });
+      assert(cancel && cancel.ok, 'cancelMine failed: ' + JSON.stringify(cancel));
+      const st2 = await getState(mp);
+      const reg = st2.data.registrations.list.find(x => x.activityId === act._id && x.userOpenid === st2.data.openid);
+      assert(reg && ['quit','cancelled'].includes(reg.status), 'status should be quit/cancelled: ' + (reg && reg.status));
+      return 'status=' + reg.status;
+    });
+
+    await runCase(results, mp, 'G-01', '非公开活动不出现在公开列表（云函数）', async () => {
+      await seed(mp, {
+        reset: true,
+        currentUser: { nickName: '普通用户', realName: '普通', isAdmin: false, isSuperAdmin: false, isLeader: false },
+        docs: {
+          users: [user('领队', 'openid_leader', { isLeader: true })],
+          activities: [
+            activity('私密活动', 'openid_leader', { isPublic: false, status: 'published', visibleUserIds: ['openid_someone_else'] }),
+            activity('公开活动', 'openid_leader', { isPublic: true, status: 'published' })
+          ]
+        }
+      });
+      const r = await callBiz(mp, 'activity', { action: 'listPublic' });
+      assert(r && r.ok, 'listPublic failed: ' + JSON.stringify(r));
+      const titles = (r.data || []).map(a => a.title);
+      assert(!titles.includes('私密活动'), 'private activity should not be visible: ' + JSON.stringify(titles));
+      assert(titles.includes('公开活动'), 'public activity should be visible');
+      return 'visible=' + JSON.stringify(titles);
+    });
+
+    await runCase(results, mp, 'H-06', '标记消息已读（云函数）', async () => {
+      await seed(mp, {
+        reset: true,
+        currentUser: { nickName: '消息用户', realName: '消息用户', isAdmin: false, isSuperAdmin: false, isLeader: false }
+      });
+      const st = await getState(mp);
+      const myOpenid = st.data.openid;
+      await callCF(mp, 'test_seed', { action: 'create', docs: { messages: [
+        message(myOpenid, 'system', { title: '未读A', content: 'c1', read: false, needAction: false, actionStatus: 'done', status: 'done', toOpenid: myOpenid })
+      ] } });
+      const st2 = await getState(mp);
+      const msg = find(st2.data.messages.list, m => m.title === '未读A', '消息');
+      const r = await callBiz(mp, 'message', { action: 'markRead', messageId: msg._id });
+      assert(r && r.ok, 'markRead failed: ' + JSON.stringify(r));
+      const st3 = await getState(mp);
+      const after = find(st3.data.messages.list, m => m._id === msg._id, '消息after');
+      assert(after.read === true, 'message should be read');
+      return 'read=' + after.read;
+    });
+
+    await runCase(results, mp, 'J-01', '角色变更后刷新会话生效（DB+客户端）', async () => {
+      await seed(mp, {
+        reset: true,
+        currentUser: { nickName: '普通用户', realName: '普通', isAdmin: false, isSuperAdmin: false, isLeader: false }
+      });
+      await mp.evaluate(() => new Promise((resolve) => { const app=getApp(); if(app&&app.refreshUser) app.refreshUser().then(()=>resolve(true)).catch(()=>resolve(false)); else resolve(false); }));
+      let appUser = await mp.evaluate(() => { const a=getApp(); return a&&a.globalData&&a.globalData.user ? {isAdmin:a.globalData.user.isAdmin,isSuperAdmin:a.globalData.user.isSuperAdmin} : null; });
+      assert(appUser && !appUser.isAdmin, 'should start non-admin');
+      await setRole(mp, { isAdmin: true, isSuperAdmin: false, isLeader: true, nickName: '升级后管理员' });
+      // before refresh, app state may be stale (observed behavior)
+      const stale = await mp.evaluate(() => { const a=getApp(); return a&&a.globalData&&a.globalData.user ? {isAdmin:a.globalData.user.isAdmin} : null; });
+      await mp.evaluate(() => new Promise((resolve) => { const app=getApp(); if(app&&app.refreshUser) app.refreshUser().then(()=>resolve(true)).catch(()=>resolve(false)); else resolve(false); }));
+      appUser = await mp.evaluate(() => { const a=getApp(); return a&&a.globalData&&a.globalData.user ? {isAdmin:a.globalData.user.isAdmin,isLeader:a.globalData.user.isLeader} : null; });
+      assert(appUser && appUser.isAdmin === true, 'should be admin after refresh');
+      return 'staleBeforeRefresh=' + JSON.stringify(stale) + ' afterRefresh=' + JSON.stringify(appUser);
+    });
 
     // ====== END CASES ======
 
