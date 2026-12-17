@@ -113,12 +113,9 @@ Page({
           wx.hideLoading();
           this.goNext();
         }).catch(err => {
-          console.error('signature pg upload failed, fallback to temp path', err);
-          // Fallback: keep local temp path so manual test flow can continue when storage is unavailable.
-          this._saveDraft(tempPath);
+          console.error('signature pg upload failed', err);
           wx.hideLoading();
-          wx.showToast({ title: '签名已保存(本地兜底)', icon: 'none' });
-          setTimeout(() => this.goNext(), 600);
+          showError(err, '签名上传失败');
         });
       },
       fail: (err) => { wx.hideLoading(); showError(err, '导出签名失败'); }

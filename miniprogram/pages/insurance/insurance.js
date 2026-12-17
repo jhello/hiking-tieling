@@ -37,9 +37,8 @@ Page({
       uploadToPgStorage(path, objectName).then(up => {
         this.setData({ insuranceImage: up.publicUrl });
       }).catch(err => {
-        console.error('insurance pg upload failed, fallback to local path', err);
-        this.setData({ insuranceImage: path });
-        wx.showToast({ title: '已使用本地图片兜底', icon: 'none' });
+        console.error('insurance pg upload failed', err);
+        showError(err, '保险截图上传失败');
       }).finally(() => wx.hideLoading());
     }});
   },
