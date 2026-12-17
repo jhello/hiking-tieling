@@ -257,11 +257,13 @@ async function main() {
         currentUser: { nickName: '超管', realName: '超管', isAdmin: true, isSuperAdmin: true, isLeader: true },
         docs: { users: [user('普通用户A', 'openid_a'), user('管理员B', 'openid_b', { isAdmin: true, isLeader: true })] }
       });
-      const page = await mp.reLaunch('/pages/super-admin/super-admin');
+      // refresh session so tabBar/admin visibility uses current role
+      await mp.evaluate(() => new Promise((resolve) => { const app=getApp(); if(app&&app.refreshUser) app.refreshUser().then(()=>resolve(true)).catch(()=>resolve(false)); else resolve(false); }));
+      const page = await mp.switchTab('/pages/super-admin/super-admin');
       await waitForPageData(page, d => d && d.loading === false, 10000).catch(()=>null);
-      await new Promise(r=>setTimeout(r,500));
+      await new Promise(r=>setTimeout(r,800));
       const data = await page.data();
-      assert(Array.isArray(data.admins), 'admins not array');
+      assert(Array.isArray(data.admins), 'admins not array, keys=' + Object.keys(data||{}).join(','));
       assert((data.admins || []).length >= 1, '管理员列表为空');
       return `admins=${(data.admins||[]).length}`;
     });
