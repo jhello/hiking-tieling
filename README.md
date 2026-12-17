@@ -69,6 +69,15 @@ project.config.json         # 微信开发者工具项目配置
 7. 在云开发控制台创建上述 5 个数据库集合。
 8. 编译运行小程序。第一个登录的用户会自动成为**超级管理员**（由 `bootstrap` 云函数逻辑保证）。
 
+### 自动化测试准备（测试环境专用）
+
+- 完整用例见 `docs/test-cases.md`。
+- 建议新建一个独立的云开发环境用于测试，不要直接在生产/真实数据环境跑测试。
+- 复制 `miniprogram/utils/cloud-env.local.example.js` 为 `miniprogram/utils/cloud-env.local.js`，把 `env` 改为测试环境 ID。该文件已 gitignore，不会提交。
+- 仅在测试环境部署 `cloudfunctions/test_seed`，并为其配置环境变量 `ALLOW_TEST_SEED=true`；该云函数可在测试中重置数据、切换当前用户的身份、批量造数据/读取状态。
+- **严禁在正式环境部署 `test_seed` 或设置 `ALLOW_TEST_SEED=true`**，它会绕过业务权限直接修改数据库。
+- 测试脚本产物写入 `tests/results/`，该目录已 gitignore。
+
 ### 超级管理员配置（可选，推荐用于正式环境）
 
 `cloudfunctions/bootstrap/index.js` 中支持：

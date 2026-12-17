@@ -4,3 +4,7 @@ node_modules/
 miniprogram_npm/
 project.private.config.json
 cloudfunctionTemplate/
+
+# Local test configuration
+miniprogram/utils/cloud-env.local.js
+tests/results/

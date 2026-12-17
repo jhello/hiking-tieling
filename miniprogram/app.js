@@ -1,3 +1,5 @@
+const { env: cloudEnv } = require('./utils/cloud-env');
+
 App({
   globalData: {
     user: null,      // logged-in user (has profile)
@@ -13,7 +15,7 @@ App({
       return;
     }
     wx.cloud.init({
-      env: 'immense-bat-d4goieg2v82e991a0', // 请在此填入你的云开发环境ID
+      env: cloudEnv,
       traceUser: true
     });
     // Hide admin tabs by default until user role is known.
