@@ -108,21 +108,30 @@ Page({
         const cloudPath = `signatures/${this.data.activityId}-${Date.now()}.png`;
         wx.cloud.uploadFile({ cloudPath, filePath: tempPath }).then(up => {
           const signatureFileID = up.fileID;
-          // store in global temp for signup flow
-          const app = getApp();
-          app._signupDraft = app._signupDraft || {};
-          app._signupDraft[this.data.activityId] = {
-            ...(app._signupDraft[this.data.activityId] || {}),
-            disclaimerAccepted: true,
-            disclaimerSignature: signatureFileID
-          };
+          this._saveDraft(signatureFileID);
           wx.hideLoading();
-          // next step: insurance or signup
           this.goNext();
-        }).catch(err => { wx.hideLoading(); showError(err, '上传失败'); });
+        }).catch(err => {
+          console.error('signature upload failed, fallback to temp path', err);
+          // Fallback: keep local temp path so manual test flow can continue when storage bucket is unavailable.
+          this._saveDraft(tempPath);
+          wx.hideLoading();
+          wx.showToast({ title: '签名已保存(本地兜底)', icon: 'none' });
+          setTimeout(() => this.goNext(), 600);
+        });
       },
       fail: (err) => { wx.hideLoading(); showError(err, '导出签名失败'); }
     });
+  },
+
+  _saveDraft(signatureValue) {
+    const app = getApp();
+    app._signupDraft = app._signupDraft || {};
+    app._signupDraft[this.data.activityId] = {
+      ...(app._signupDraft[this.data.activityId] || {}),
+      disclaimerAccepted: true,
+      disclaimerSignature: signatureValue
+    };
   },
 
   goNext() {

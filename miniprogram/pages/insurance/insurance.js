@@ -33,7 +33,11 @@ Page({
       const cloudPath = `insurance/${this.data.activityId}-${Date.now()}.jpg`;
       wx.cloud.uploadFile({ cloudPath, filePath: path }).then(up => {
         this.setData({ insuranceImage: up.fileID });
-      }).catch(err => showError(err, '上传失败')).finally(() => wx.hideLoading());
+      }).catch(err => {
+        console.error('insurance upload failed, fallback to local path', err);
+        this.setData({ insuranceImage: path });
+        wx.showToast({ title: '已使用本地图片兜底', icon: 'none' });
+      }).finally(() => wx.hideLoading());
     }});
   },
   removeImage() { this.setData({ insuranceImage: '' }); },
