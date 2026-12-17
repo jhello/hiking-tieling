@@ -14,18 +14,13 @@ function guard() {
   }
 }
 
-async function exportCollection(name) {
-  const all = [];
-  let skip = 0;
-  let hasMore = true;
-  while (hasMore) {
-    const r = await db.collection(name).skip(skip).limit(PAGE_SIZE).get();
-    const list = r.data || [];
-    all.push(...list);
-    if (list.length < PAGE_SIZE) hasMore = false;
-    else skip += PAGE_SIZE;
-  }
-  return all;
+async function exportCollection(name, skip = 0, limit = PAGE_SIZE) {
+  const safeLimit = Math.min(Math.max(Number(limit) || PAGE_SIZE, 1), PAGE_SIZE);
+  const safeSkip = Math.max(Number(skip) || 0, 0);
+  const r = await db.collection(name).skip(safeSkip).limit(safeLimit).get();
+  const list = r.data || [];
+  const countRes = await db.collection(name).count();
+  return { list, total: countRes.total, skip: safeSkip, limit: safeLimit, hasMore: safeSkip + list.length < countRes.total };
 }
 
 async function clearCollection(name) {
@@ -47,9 +42,16 @@ exports.main = async (event = {}) => {
   const action = event.action || 'export';
   try {
     if (action === 'export') {
-      const data = {};
-      for (const name of COLLECTIONS) data[name] = await exportCollection(name);
-      return { ok: true, data, exportedAt: new Date().toISOString() };
+      // Paged export to avoid function response size limits.
+      // Pass collection + skip + limit for one page, or omit collection to get counts only.
+      if (event.collection) {
+        if (!COLLECTIONS.includes(event.collection)) return { ok: false, msg: 'bad collection' };
+        const page = await exportCollection(event.collection, event.skip, event.limit);
+        return { ok: true, data: page, exportedAt: new Date().toISOString() };
+      }
+      const counts = {};
+      for (const name of COLLECTIONS) counts[name] = (await db.collection(name).count()).total;
+      return { ok: true, data: { counts, collections: COLLECTIONS }, exportedAt: new Date().toISOString() };
     }
 
     if (action === 'restore') {
