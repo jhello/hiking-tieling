@@ -1,5 +1,6 @@
 const api = require('../../utils/api');
 const { showError } = require('../../utils/util');
+const { uploadToPgStorage } = require('../../utils/storage');
 const app = getApp();
 
 Page({
@@ -30,11 +31,13 @@ Page({
     wx.chooseImage({ count: 1, sizeType: ['compressed'], sourceType: ['album', 'camera'], success: (res) => {
       const path = res.tempFilePaths[0];
       wx.showLoading({ title: '上传中' });
-      const cloudPath = `insurance/${this.data.activityId}-${Date.now()}.jpg`;
-      wx.cloud.uploadFile({ cloudPath, filePath: path }).then(up => {
-        this.setData({ insuranceImage: up.fileID });
+      const extMatch = (path || '').toLowerCase().match(/\.(jpg|jpeg|png|gif|webp)$/);
+      const ext = extMatch ? extMatch[1] : 'jpg';
+      const objectName = `insurance/${this.data.activityId}-${Date.now()}.${ext}`;
+      uploadToPgStorage(path, objectName).then(up => {
+        this.setData({ insuranceImage: up.publicUrl });
       }).catch(err => {
-        console.error('insurance upload failed, fallback to local path', err);
+        console.error('insurance pg upload failed, fallback to local path', err);
         this.setData({ insuranceImage: path });
         wx.showToast({ title: '已使用本地图片兜底', icon: 'none' });
       }).finally(() => wx.hideLoading());

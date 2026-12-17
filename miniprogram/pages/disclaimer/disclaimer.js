@@ -1,5 +1,6 @@
 const api = require('../../utils/api');
 const { showError } = require('../../utils/util');
+const { uploadToPgStorage } = require('../../utils/storage');
 
 Page({
   data: {
@@ -105,15 +106,15 @@ Page({
       canvas: this.canvas,
       success: (res) => {
         const tempPath = res.tempFilePath;
-        const cloudPath = `signatures/${this.data.activityId}-${Date.now()}.png`;
-        wx.cloud.uploadFile({ cloudPath, filePath: tempPath }).then(up => {
-          const signatureFileID = up.fileID;
-          this._saveDraft(signatureFileID);
+        const objectName = `signatures/${this.data.activityId}-${Date.now()}.png`;
+        uploadToPgStorage(tempPath, objectName, { contentType: 'image/png' }).then(up => {
+          const signatureUrl = up.publicUrl;
+          this._saveDraft(signatureUrl);
           wx.hideLoading();
           this.goNext();
         }).catch(err => {
-          console.error('signature upload failed, fallback to temp path', err);
-          // Fallback: keep local temp path so manual test flow can continue when storage bucket is unavailable.
+          console.error('signature pg upload failed, fallback to temp path', err);
+          // Fallback: keep local temp path so manual test flow can continue when storage is unavailable.
           this._saveDraft(tempPath);
           wx.hideLoading();
           wx.showToast({ title: '签名已保存(本地兜底)', icon: 'none' });
