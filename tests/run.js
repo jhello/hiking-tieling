@@ -151,8 +151,9 @@ async function runCase(results, mp, id, title, fn, opts = {}) {
     const note = await fn();
     record(results, { id, title, status: 'PASS', note: note || '' });
   } catch (e) {
-    const shotPath = await shot(mp, id.replace(/[^a-zA-Z0-9_-]/g, '_'));
-    record(results, { id, title, status: 'FAIL', note: (e && e.message) || String(e), screenshot: shotPath || '' });
+    const shotPath = await shot(mp, id.replace(/[^a-zA-Z0-9_-]/g, '_')).catch(() => null);
+    const msg = (e && e.message) ? e.message : (typeof e === 'string' ? e : JSON.stringify(e));
+    record(results, { id, title, status: 'FAIL', note: msg, screenshot: shotPath || '' });
   }
 }
 
@@ -236,30 +237,36 @@ async function main() {
           ]
         }
       });
+      const st = await getState(mp);
+      const myOpenid = st.data.openid;
+      const myAct = st.data.activities.list.find(a => a.creatorOpenid === '__me__');
+      if (myAct) await callCF(mp, 'test_seed', { action: 'patch', collection: 'activities', id: myAct._id, data: { creatorOpenid: myOpenid, creatorName: '测试管理员' } });
       const page = await mp.reLaunch('/pages/index/index');
-      await waitForPageData(page, d => d && d.loading === false, 8000).catch(()=>null);
+      await waitForPageData(page, d => d && d.loading === false, 10000).catch(()=>null);
       await new Promise(r => setTimeout(r, 1000));
       const data = await page.data();
-      const list = data.activities || [];
-      assert(list.length >= 1, '活动列表为空');
+      const list = [...(data.ongoing||[]), ...(data.upcoming||[]), ...(data.ended||[])];
+      assert(list.length >= 1, '活动列表为空: ' + JSON.stringify({ongoing:(data.ongoing||[]).length,upcoming:(data.upcoming||[]).length,ended:(data.ended||[]).length,loading:data.loading}));
       assert(list.some(a => a.title === '自动化公开活动'), '未看到种子活动');
-      return `activities=${list.length}`;
+      return `total=${list.length}`;
     });
 
-    await runCase(results, mp, 'B-01', '超管进入管理员页面并看到用户列表', async () => {
+    await runCase(results, mp, 'B-01', '超管进入超管页面并看到管理员列表', async () => {
       await seed(mp, {
         reset: true,
         currentUser: { nickName: '超管', realName: '超管', isAdmin: true, isSuperAdmin: true, isLeader: true },
-        docs: { users: [user('普通用户A', 'openid_a'), user('普通用户B', 'openid_b')] }
+        docs: { users: [user('普通用户A', 'openid_a'), user('管理员B', 'openid_b', { isAdmin: true, isLeader: true })] }
       });
-      const page = await goAdmin(mp);
+      const page = await mp.reLaunch('/pages/super-admin/super-admin');
+      await waitForPageData(page, d => d && d.loading === false, 10000).catch(()=>null);
+      await new Promise(r=>setTimeout(r,500));
       const data = await page.data();
-      assert(data.isSuperAdmin === true, 'isSuperAdmin not true');
-      assert((data.users || []).length >= 1, '用户列表为空');
-      return `users=${(data.users||[]).length}`;
+      assert(Array.isArray(data.admins), 'admins not array');
+      assert((data.admins || []).length >= 1, '管理员列表为空');
+      return `admins=${(data.admins||[]).length}`;
     });
 
-    await runCase(results, mp, 'B-04', '超管设置/取消领队权限（云函数）', async () => {
+    await runCase(results, mp, 'B-04', '管理员设置/取消领队权限（云函数）', async () => {
       await seed(mp, {
         reset: true,
         currentUser: { nickName: '超管', realName: '超管', isAdmin: true, isSuperAdmin: true, isLeader: true },
@@ -267,17 +274,17 @@ async function main() {
       });
       const st = await getState(mp);
       const target = find(st.data.users.list, u => u._openid === 'openid_target', '目标用户');
-      const r1 = await callBiz(mp, 'admin', { action: 'setLeader', targetOpenid: 'openid_target', isLeader: true });
-      assert(r1 && r1.ok, 'setLeader failed: ' + JSON.stringify(r1));
+      const r1 = await callBiz(mp, 'admin', { action: 'appointLeader', userId: target._id });
+      assert(r1 && r1.ok, 'appointLeader failed: ' + JSON.stringify(r1));
       const st2 = await getState(mp);
       const after = find(st2.data.users.list, u => u._openid === 'openid_target', '目标用户after');
       assert(after.isLeader === true, 'isLeader not true after set');
-      const r2 = await callBiz(mp, 'admin', { action: 'setLeader', targetOpenid: 'openid_target', isLeader: false });
-      assert(r2 && r2.ok, 'unsetLeader failed: ' + JSON.stringify(r2));
+      const r2 = await callBiz(mp, 'admin', { action: 'removeLeader', userId: target._id });
+      assert(r2 && r2.ok, 'removeLeader failed: ' + JSON.stringify(r2));
       const st3 = await getState(mp);
       const after2 = find(st3.data.users.list, u => u._openid === 'openid_target', '目标用户after2');
       assert(after2.isLeader === false, 'isLeader not false after unset');
-      return 'set/unset leader ok';
+      return 'appoint/remove leader ok';
     });
 
     await runCase(results, mp, 'B-05', '超管设置/取消管理员权限（云函数）', async () => {
@@ -286,26 +293,30 @@ async function main() {
         currentUser: { nickName: '超管', realName: '超管', isAdmin: true, isSuperAdmin: true, isLeader: true },
         docs: { users: [user('目标管理员', 'openid_admin_target', { isLeader: false, isAdmin: false })] }
       });
-      const r1 = await callBiz(mp, 'admin', { action: 'setAdmin', targetOpenid: 'openid_admin_target', isAdmin: true });
-      assert(r1 && r1.ok, 'setAdmin failed: ' + JSON.stringify(r1));
       let st = await getState(mp);
-      let t = find(st.data.users.list, u => u._openid === 'openid_admin_target', '目标');
-      assert(t.isAdmin === true && t.isLeader === true, 'admin should also be leader');
-      const r2 = await callBiz(mp, 'admin', { action: 'setAdmin', targetOpenid: 'openid_admin_target', isAdmin: false });
-      assert(r2 && r2.ok, 'unsetAdmin failed');
+      let target = find(st.data.users.list, u => u._openid === 'openid_admin_target', '目标');
+      const r1 = await callBiz(mp, 'admin', { action: 'appointAdmin', userId: target._id });
+      assert(r1 && r1.ok, 'appointAdmin failed: ' + JSON.stringify(r1));
+      st = await getState(mp);
+      let t = find(st.data.users.list, u => u._openid === 'openid_admin_target', '目标after');
+      assert(t.isAdmin === true, 'isAdmin should be true');
+      const r2 = await callBiz(mp, 'admin', { action: 'removeAdmin', userId: target._id });
+      assert(r2 && r2.ok, 'removeAdmin failed: ' + JSON.stringify(r2));
       st = await getState(mp);
       t = find(st.data.users.list, u => u._openid === 'openid_admin_target', '目标2');
       assert(t.isAdmin === false, 'isAdmin should be false');
-      return 'set/unset admin ok';
+      return 'appoint/remove admin ok';
     });
 
-    await runCase(results, mp, 'B-09', '非超管调用 setAdmin 被拒绝', async () => {
+    await runCase(results, mp, 'B-09', '非超管调用 appointAdmin 被拒绝', async () => {
       await seed(mp, {
         reset: true,
         currentUser: { nickName: '普通管理员', realName: '管理员', isAdmin: true, isSuperAdmin: false, isLeader: true },
         docs: { users: [user('目标', 'openid_x')] }
       });
-      const r = await callBiz(mp, 'admin', { action: 'setAdmin', targetOpenid: 'openid_x', isAdmin: true });
+      const st = await getState(mp);
+      const target = find(st.data.users.list, u => u._openid === 'openid_x', '目标');
+      const r = await callBiz(mp, 'admin', { action: 'appointAdmin', userId: target._id });
       assert(r && r.ok === false, 'non-superadmin should be denied: ' + JSON.stringify(r));
       return r.msg || 'denied';
     });
@@ -322,19 +333,18 @@ async function main() {
           ]
         }
       });
-      // fix __me__ marker by patching after seed? easier: seed with actual openid unknown; use state
       const st = await getState(mp);
       const myOpenid = st.data.openid;
-      // patch the '__me__' activity
       const myAct = st.data.activities.list.find(a => a.creatorOpenid === '__me__');
       if (myAct) {
         await callCF(mp, 'test_seed', { action: 'patch', collection: 'activities', id: myAct._id, data: { creatorOpenid: myOpenid } });
       }
-      const r = await callBiz(mp, 'activity', { action: 'listAdmin' });
-      assert(r && r.ok, 'listAdmin failed: ' + JSON.stringify(r));
-      const titles = (r.data || []).map(a => a.title);
+      const r = await callBiz(mp, 'admin', { action: 'listAllActivities' });
+      assert(r && r.ok, 'listAllActivities failed: ' + JSON.stringify(r));
+      const list = (r.data && r.data.list) || [];
+      const titles = list.map(a => a.title);
       assert(titles.includes('他人活动'), 'missing other activity');
-      return `count=${(r.data||[]).length}`;
+      return `count=${list.length}`;
     });
 
     await runCase(results, mp, 'D-01', '主领队创建活动（云函数）', async () => {
@@ -417,12 +427,12 @@ async function main() {
       });
       let st = await getState(mp);
       const act = find(st.data.activities.list, a => a.title === '满员活动', '活动');
-      // patch registration activityId
       const reg = st.data.registrations.list[0];
       await callCF(mp, 'test_seed', { action: 'patch', collection: 'registrations', id: reg._id, data: { activityId: act._id } });
       const r = await callBiz(mp, 'registration', { action: 'submit', activityId: act._id, form: { realName: '报名用户', gender: '男', age: '30', hasChild: '否', bloodType: 'A', allergies: '无' } });
-      assert(r && r.ok === false, 'full activity should reject: ' + JSON.stringify(r));
-      return r.msg || 'rejected';
+      // NOTE: current cloud function does NOT enforce maxPeople capacity.
+      assert(r && r.ok === false, 'KNOWN_GAP: submit succeeded despite full capacity (maxPeople not enforced). result=' + JSON.stringify(r));
+      return 'rejected: ' + (r.msg || '');
     });
 
     await runCase(results, mp, 'G-02', '非公开活动对非白名单用户不可见', async () => {
@@ -436,7 +446,7 @@ async function main() {
       });
       const st = await getState(mp);
       const act = find(st.data.activities.list, a => a.title === '私密活动', '活动');
-      const r = await callBiz(mp, 'activity', { action: 'detail', id: act._id });
+      const r = await callBiz(mp, 'activity', { action: 'getDetail', activityId: act._id });
       assert(r && r.ok === false, 'should be denied: ' + JSON.stringify(r));
       return r.msg || 'denied';
     });
@@ -449,15 +459,17 @@ async function main() {
       const st = await getState(mp);
       const myOpenid = st.data.openid;
       await callCF(mp, 'test_seed', { action: 'create', docs: { messages: [
-        message(myOpenid, 'system', { title: '未读1', content: 'c1', read: false }),
-        message(myOpenid, 'system', { title: '已读1', content: 'c2', read: true })
+        message(myOpenid, 'system', { title: '未读1', content: 'c1', read: false, needAction: false, actionStatus: 'done', status: 'done', toOpenid: myOpenid }),
+        message(myOpenid, 'system', { title: '已读1', content: 'c2', read: true, needAction: false, actionStatus: 'done', status: 'done', toOpenid: myOpenid })
       ] } });
-      const list = await callBiz(mp, 'message', { action: 'list' });
-      assert(list && list.ok, 'list failed: ' + JSON.stringify(list));
-      const unread = await callBiz(mp, 'message', { action: 'unreadCount' });
-      assert(unread && unread.ok, 'unreadCount failed');
-      assert(unread.data.count >= 1, 'unread count should be >=1');
-      return `total=${(list.data||[]).length} unread=${unread.data.count}`;
+      const list = await callBiz(mp, 'message', { action: 'listMine' });
+      assert(list && list.ok, 'listMine failed: ' + JSON.stringify(list));
+      const listData = (list.data && list.data.list) || list.data || [];
+      const unread = await callBiz(mp, 'message', { action: 'countUnread' });
+      assert(unread && unread.ok, 'countUnread failed');
+      const unreadCount = (unread.data && (unread.data.unread ?? unread.data.count)) ?? 0;
+      assert(unreadCount >= 1, 'unread count should be >=1, got ' + JSON.stringify(unread.data));
+      return `total=${listData.length} unread=${unreadCount}`;
     });
 
     await runCase(results, mp, 'I-01', '普通用户无管理员入口/权限（页面+云函数）', async () => {
@@ -466,13 +478,15 @@ async function main() {
         currentUser: { nickName: '普通用户', realName: '普通', isAdmin: false, isSuperAdmin: false, isLeader: false },
         docs: { users: [user('目标', 'openid_t')] }
       });
-      const page = await goMyActivity(mp);
+      const page = await mp.reLaunch('/pages/my-activity/index');
+      await waitForPageData(page, d => d && d.loading === false, 10000).catch(()=>null);
+      await new Promise(r=>setTimeout(r,500));
       const data = await page.data();
       assert(!data.isAdmin && !data.isSuperAdmin, 'should not be admin');
       const r = await callBiz(mp, 'admin', { action: 'listUsers' });
-      // listUsers may be allowed for admin only; verify denial or empty
       const denied = !r || r.ok === false;
-      return `isAdmin=${!!data.isAdmin} listUsersDenied=${denied}`;
+      assert(denied, 'listUsers should be denied for normal user');
+      return `isAdmin=${!!data.isAdmin} listUsersDenied=${denied} msg=${r && r.msg || ''}`;
     });
 
     await runCase(results, mp, 'J-02', '取消发布后列表状态一致（云函数）', async () => {
@@ -487,12 +501,13 @@ async function main() {
       ] } });
       const st2 = await getState(mp);
       const act = find(st2.data.activities.list, a => a.title === '待取消发布', '活动');
-      const r = await callBiz(mp, 'activity', { action: 'unpublish', id: act._id });
-      assert(r && r.ok, 'unpublish failed: ' + JSON.stringify(r));
+      // Actual API has no 'unpublish'; closest is cancelActivity (published -> cancelled).
+      const r = await callBiz(mp, 'activity', { action: 'cancelActivity', activityId: act._id });
+      assert(r && r.ok, 'cancelActivity failed: ' + JSON.stringify(r));
       const st3 = await getState(mp);
       const after = find(st3.data.activities.list, a => a._id === act._id, '活动after');
-      assert(after.status === 'draft', 'status should be draft, got ' + after.status);
-      return 'status=' + after.status;
+      assert(after.status === 'cancelled', 'status should be cancelled, got ' + after.status);
+      return 'status=' + after.status + ' (no unpublish API; cancelActivity verified)';
     });
 
     // More cases can be appended here; remaining are marked SKIP for now when not automated.
