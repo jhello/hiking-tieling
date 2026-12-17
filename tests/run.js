@@ -693,6 +693,179 @@ async function main() {
       return 'staleBeforeRefresh=' + JSON.stringify(stale) + ' afterRefresh=' + JSON.stringify(appUser);
     });
 
+    await runCase(results, mp, 'D-06', '主领队邀请虚拟副领队（云函数+DB）', async () => {
+      await seed(mp, {
+        reset: true,
+        currentUser: { nickName: '主领队', realName: '主领队', isAdmin: false, isSuperAdmin: false, isLeader: true },
+        docs: {
+          users: [user('虚拟副领队', 'openid_virtual_leader', { isLeader: true, nickName: '虚拟副领队' })]
+        }
+      });
+      const st = await getState(mp);
+      const meOpenid = st.data.openid;
+      await callCF(mp, 'test_seed', { action: 'create', docs: { activities: [
+        activity('邀请测试活动', meOpenid, { status: 'published', isPublic: true })
+      ] } });
+      const st2 = await getState(mp);
+      const act = find(st2.data.activities.list, a => a.title === '邀请测试活动', '活动');
+      const target = find(st2.data.users.list, u => u._openid === 'openid_virtual_leader', '虚拟副领队');
+      const r = await callBiz(mp, 'activity', { action: 'inviteColeader', activityId: act._id, targetUserId: target._id, targetOpenid: target._openid });
+      assert(r && r.ok, 'inviteColeader failed: ' + JSON.stringify(r));
+      const st3 = await getState(mp);
+      const co = st3.data.coleaders.list.find(c => c.activityId === act._id && c.userOpenid === 'openid_virtual_leader');
+      assert(co, 'coleader record not created');
+      assert(co.status === 'invited', 'coleader status should be invited: ' + co.status);
+      const msg = st3.data.messages.list.find(m => m.toOpenid === 'openid_virtual_leader' && m.type === 'coleader_invite');
+      assert(msg, 'invite message not created');
+      return 'coleader=' + co.status + ' msg=' + (msg && msg.title);
+    });
+
+    await runCase(results, mp, 'E-02', '模拟虚拟副领队接受邀请（DB模拟）后主领队侧可见', async () => {
+      await seed(mp, {
+        reset: true,
+        currentUser: { nickName: '主领队', realName: '主领队', isAdmin: false, isSuperAdmin: false, isLeader: true },
+        docs: {
+          users: [user('虚拟副领队', 'openid_virtual_leader', { isLeader: true, nickName: '虚拟副领队' })]
+        }
+      });
+      const st = await getState(mp);
+      const meOpenid = st.data.openid;
+      await callCF(mp, 'test_seed', { action: 'create', docs: { activities: [
+        activity('接受邀请活动', meOpenid, { status: 'published', isPublic: true })
+      ] } });
+      const st2 = await getState(mp);
+      const act = find(st2.data.activities.list, a => a.title === '接受邀请活动', '活动');
+      const target = find(st2.data.users.list, u => u._openid === 'openid_virtual_leader', '虚拟副领队');
+      const inv = await callBiz(mp, 'activity', { action: 'inviteColeader', activityId: act._id, targetUserId: target._id, targetOpenid: target._openid });
+      assert(inv && inv.ok, 'invite failed: ' + JSON.stringify(inv));
+      // simulate virtual user accepting (cannot call respondColeaderInvite as that openid)
+      const st3 = await getState(mp);
+      const co = find(st3.data.coleaders.list, c => c.activityId === act._id && c.userOpenid === 'openid_virtual_leader', 'coleader');
+      await callCF(mp, 'test_seed', { action: 'patch', collection: 'coleaders', id: co._id, data: { status: 'accepted', updatedAt: new Date().toISOString(), respondedAt: new Date().toISOString() } });
+      // simulate result message to leader
+      await callCF(mp, 'test_seed', { action: 'create', docs: { messages: [
+        { toOpenid: meOpenid, fromOpenid: 'openid_virtual_leader', fromName: '虚拟副领队', type: 'coleader_invite_result', title: '副领队邀请已接受', content: '虚拟副领队 已同意', activityId: act._id, activityTitle: act.title, needAction: false, read: false, createdAt: new Date().toISOString() }
+      ] } });
+      const detail = await callBiz(mp, 'activity', { action: 'getDetail', activityId: act._id });
+      assert(detail && detail.ok, 'getDetail failed: ' + JSON.stringify(detail));
+      const coList = (detail.data && detail.data.coLeaders) || [];
+      const accepted = coList.find(c => c.userOpenid === 'openid_virtual_leader');
+      assert(accepted && accepted.status === 'accepted', 'leader side should see accepted coleader');
+      const st4 = await getState(mp);
+      const resultMsg = st4.data.messages.list.find(m => m.toOpenid === meOpenid && m.type === 'coleader_invite_result');
+      assert(resultMsg, 'leader should have result message');
+      return 'coleader status=' + accepted.status + ' (simulated virtual user via DB)';
+    });
+
+    await runCase(results, mp, 'E-05', '模拟虚拟副领队拒绝邀请（DB模拟）', async () => {
+      await seed(mp, {
+        reset: true,
+        currentUser: { nickName: '主领队', realName: '主领队', isAdmin: false, isSuperAdmin: false, isLeader: true },
+        docs: {
+          users: [user('虚拟副领队', 'openid_virtual_leader', { isLeader: true, nickName: '虚拟副领队' })]
+        }
+      });
+      const st = await getState(mp);
+      const meOpenid = st.data.openid;
+      await callCF(mp, 'test_seed', { action: 'create', docs: { activities: [
+        activity('拒绝邀请活动', meOpenid, { status: 'published', isPublic: true })
+      ] } });
+      const st2 = await getState(mp);
+      const act = find(st2.data.activities.list, a => a.title === '拒绝邀请活动', '活动');
+      const target = find(st2.data.users.list, u => u._openid === 'openid_virtual_leader', '虚拟副领队');
+      await callBiz(mp, 'activity', { action: 'inviteColeader', activityId: act._id, targetUserId: target._id, targetOpenid: target._openid });
+      const st3 = await getState(mp);
+      const co = find(st3.data.coleaders.list, c => c.activityId === act._id && c.userOpenid === 'openid_virtual_leader', 'coleader');
+      await callCF(mp, 'test_seed', { action: 'patch', collection: 'coleaders', id: co._id, data: { status: 'declined', updatedAt: new Date().toISOString(), respondedAt: new Date().toISOString() } });
+      const detail = await callBiz(mp, 'activity', { action: 'getDetail', activityId: act._id });
+      const coList = (detail.data && detail.data.coLeaders) || [];
+      const declined = coList.find(c => c.userOpenid === 'openid_virtual_leader');
+      assert(declined && declined.status === 'declined', 'should see declined');
+      return 'coleader status=' + declined.status + ' (simulated)';
+    });
+
+    await runCase(results, mp, 'E-06', '主领队取消未接受邀请', async () => {
+      await seed(mp, {
+        reset: true,
+        currentUser: { nickName: '主领队', realName: '主领队', isAdmin: false, isSuperAdmin: false, isLeader: true },
+        docs: {
+          users: [user('虚拟副领队', 'openid_virtual_leader', { isLeader: true, nickName: '虚拟副领队' })]
+        }
+      });
+      const st = await getState(mp);
+      const meOpenid = st.data.openid;
+      await callCF(mp, 'test_seed', { action: 'create', docs: { activities: [
+        activity('取消邀请活动', meOpenid, { status: 'published', isPublic: true })
+      ] } });
+      const st2 = await getState(mp);
+      const act = find(st2.data.activities.list, a => a.title === '取消邀请活动', '活动');
+      const target = find(st2.data.users.list, u => u._openid === 'openid_virtual_leader', '虚拟副领队');
+      await callBiz(mp, 'activity', { action: 'inviteColeader', activityId: act._id, targetUserId: target._id, targetOpenid: target._openid });
+      const r = await callBiz(mp, 'activity', { action: 'cancelColeaderInvite', activityId: act._id, targetOpenid: 'openid_virtual_leader' });
+      assert(r && r.ok, 'cancelColeaderInvite failed: ' + JSON.stringify(r));
+      const st3 = await getState(mp);
+      const co = st3.data.coleaders.list.find(c => c.activityId === act._id && c.userOpenid === 'openid_virtual_leader');
+      assert(!co, 'invite record should be removed');
+      return 'invite removed';
+    });
+
+    await runCase(results, mp, 'F-03', '主领队审核通过虚拟用户报名（云函数）', async () => {
+      await seed(mp, {
+        reset: true,
+        currentUser: { nickName: '主领队', realName: '主领队', isAdmin: false, isSuperAdmin: false, isLeader: true },
+        docs: {
+          users: [user('虚拟队员', 'openid_virtual_member', { isLeader: false, nickName: '虚拟队员' })]
+        }
+      });
+      const st = await getState(mp);
+      const meOpenid = st.data.openid;
+      await callCF(mp, 'test_seed', { action: 'create', docs: { activities: [
+        activity('审核报名活动', meOpenid, { status: 'published', isPublic: true })
+      ] } });
+      const st2 = await getState(mp);
+      const act = find(st2.data.activities.list, a => a.title === '审核报名活动', '活动');
+      await callCF(mp, 'test_seed', { action: 'create', docs: { registrations: [
+        Object.assign(registration('审核报名活动', 'openid_virtual_member', { status: 'pending' }), { activityId: act._id, userNickName: '虚拟队员', activityTitle: act.title })
+      ] } });
+      const st3 = await getState(mp);
+      const reg = find(st3.data.registrations.list, r => r.userOpenid === 'openid_virtual_member' && r.activityId === act._id, '报名');
+      const r = await callBiz(mp, 'registration', { action: 'review', activityId: act._id, registrationId: reg._id, approve: true, note: '欢迎' });
+      assert(r && r.ok, 'review failed: ' + JSON.stringify(r));
+      const st4 = await getState(mp);
+      const after = find(st4.data.registrations.list, x => x._id === reg._id, '报名after');
+      assert(after.status === 'approved', 'should be approved: ' + after.status);
+      const msg = st4.data.messages.list.find(m => m.toOpenid === 'openid_virtual_member');
+      return 'status=' + after.status + ' msg=' + (msg ? msg.title : 'none');
+    });
+
+    await runCase(results, mp, 'F-04', '主领队驳回虚拟用户报名（云函数）', async () => {
+      await seed(mp, {
+        reset: true,
+        currentUser: { nickName: '主领队', realName: '主领队', isAdmin: false, isSuperAdmin: false, isLeader: true },
+        docs: {
+          users: [user('虚拟队员', 'openid_virtual_member', { isLeader: false, nickName: '虚拟队员' })]
+        }
+      });
+      const st = await getState(mp);
+      const meOpenid = st.data.openid;
+      await callCF(mp, 'test_seed', { action: 'create', docs: { activities: [
+        activity('驳回报名活动', meOpenid, { status: 'published', isPublic: true })
+      ] } });
+      const st2 = await getState(mp);
+      const act = find(st2.data.activities.list, a => a.title === '驳回报名活动', '活动');
+      await callCF(mp, 'test_seed', { action: 'create', docs: { registrations: [
+        Object.assign(registration('驳回报名活动', 'openid_virtual_member', { status: 'pending' }), { activityId: act._id, userNickName: '虚拟队员', activityTitle: act.title })
+      ] } });
+      const st3 = await getState(mp);
+      const reg = find(st3.data.registrations.list, r => r.userOpenid === 'openid_virtual_member' && r.activityId === act._id, '报名');
+      const r = await callBiz(mp, 'registration', { action: 'review', activityId: act._id, registrationId: reg._id, approve: false, note: '信息不全' });
+      assert(r && r.ok, 'reject failed: ' + JSON.stringify(r));
+      const st4 = await getState(mp);
+      const after = find(st4.data.registrations.list, x => x._id === reg._id, '报名after');
+      assert(after.status === 'rejected', 'should be rejected: ' + after.status);
+      return 'status=' + after.status;
+    });
+
     // ====== END CASES ======
 
   } catch (e) {
