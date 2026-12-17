@@ -42,13 +42,29 @@ exports.main = async (event, context) => {
       const cleanForm = sanitizeForm(form || {});
       if (!cleanForm.realName) return { ok: false, msg: '请填写姓名' };
 
+      // capacity check (count pending + approved)
+      const maxPeople = Number(act.maxPeople || 0);
+      if (maxPeople > 0) {
+        const countRes = await regs.where({
+          activityId,
+          status: db.command.in(['pending', 'approved'])
+        }).count();
+        // check existing first to avoid blocking re-apply by same user already counted
+        const existForCap = await regs.where({ activityId, userOpenid: OPENID }).orderBy('createdAt', 'desc').limit(1).get();
+        const existing = (existForCap.data && existForCap.data[0]) || null;
+        const alreadyCounted = existing && ['pending', 'approved'].includes(existing.status);
+        if (!alreadyCounted && countRes.total >= maxPeople) {
+          return { ok: false, msg: '报名人数已满' };
+        }
+      }
+
       // check existing
       const exist = await regs.where({ activityId, userOpenid: OPENID }).orderBy('createdAt', 'desc').limit(1).get();
       if (exist.data && exist.data.length > 0) {
         const ex = exist.data[0];
         if (ex.status === 'pending') return { ok: false, msg: '已报名，等待审核' };
         if (ex.status === 'approved') return { ok: false, msg: '已报名成功' };
-        // re-apply after rejected/quit: update existing record
+        // re-apply after rejected/quit: update existing record (capacity already checked above)
         await regs.doc(ex._id).update({
           data: {
             status: 'pending',
