@@ -478,14 +478,19 @@ async function main() {
         currentUser: { nickName: '普通用户', realName: '普通', isAdmin: false, isSuperAdmin: false, isLeader: false },
         docs: { users: [user('目标', 'openid_t')] }
       });
+      // refresh app session so client sees role change
+      await mp.evaluate(() => new Promise((resolve) => {
+        const app = getApp();
+        if (app && app.refreshUser) { app.refreshUser().then(()=>resolve(true)).catch(()=>resolve(false)); }
+        else resolve(false);
+      }));
       const page = await mp.reLaunch('/pages/my/my');
       await new Promise(r=>setTimeout(r,1000));
-      const data = await page.data();
-      const appUser = await mp.evaluate(() => { const a=getApp(); return a && a.globalData && a.globalData.user ? {isAdmin:a.globalData.user.isAdmin,isSuperAdmin:a.globalData.user.isSuperAdmin} : null; });
-      assert(!appUser || (!appUser.isAdmin && !appUser.isSuperAdmin), 'should not be admin in app state');
+      const appUser = await mp.evaluate(() => { const a=getApp(); return a && a.globalData && a.globalData.user ? {isAdmin:a.globalData.user.isAdmin,isSuperAdmin:a.globalData.user.isSuperAdmin,isLeader:a.globalData.user.isLeader} : null; });
       const r = await callBiz(mp, 'admin', { action: 'listUsers' });
       const denied = !r || r.ok === false;
       assert(denied, 'listUsers should be denied for normal user');
+      assert(!appUser || (!appUser.isAdmin && !appUser.isSuperAdmin), 'should not be admin in app state after refresh');
       return `appUser=${JSON.stringify(appUser)} listUsersDenied=${denied} msg=${(r && r.msg) || ''}`;
     });
 
