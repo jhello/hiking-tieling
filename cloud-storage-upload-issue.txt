@@ -1,0 +1,47 @@
+【问题】微信小程序云开发 wx.cloud.uploadFile 报 Storage bucket not found (-501000)
+
+环境信息
+- 小程序 AppID：wxed3f5caed4104695
+- 云开发环境 ID：immense-bat-d4goieg2v82e991a0
+- 地域：ap-shanghai
+- 小程序端初始化：wx.cloud.init({ env: 'immense-bat-d4goieg2v82e991a0', traceUser: true })
+- 云函数/数据库正常（bootstrap/test_seed 等调用正常）
+- 开发工具：微信开发者工具 Linux 2.02.2608080
+
+现象
+- 小程序端执行 wx.cloud.uploadFile 上传任意小文件均失败：
+  errCode: -501000
+  errMsg: "Storage bucket not found"
+- 显式指定 env 也一样失败。
+
+已排查
+1. 确认环境 ID 正确（云函数/数据库均正常）。
+2. 云开发控制台 AI 查询：该环境只有一个云存储桶
+   - 桶名：696d-immense-bat-d4goieg2v82e991a0-1312379778
+   - 域名：immense-bat-d4goieg2v82e991a0.storage.tcloudbase.com
+   - 状态：NORMAL
+   （另有静态托管桶 e1ef-static-immense-bat-d4goieg2v82e991a0-1312379778）
+3. COS 控制台看到 696d-... 桶，权限改为公开读写后仍失败。
+4. 在 COS 侧新建自定义桶（hiking-media、default）无效，SDK 仍报 Storage bucket not found（确认 SDK 不走自定义 COS 桶）。
+5. 控制台 AI 回复：
+   “环境 ID 形如 immense-bat-...，控制台里看到的 696d-... 是传统模式遗留的 COS 桶信息。如果该环境是 PostgreSQL（PG）类型，云存储用的是另一套独立的对象桶体系，两者不互通；桶不存在时，上传就会报 Storage bucket not found。新版本免费体验版环境默认就是 PG 类型。
+   请打开 https://tcb.cloud.tencent.com/dev?envId=immense-bat-d4goieg2v82e991a0 进入‘云存储’。如果先看到‘存储桶列表’页面，说明这是 PG 模式环境，需要先创建存储桶，再上传。”
+6. 按提示在 CloudBase 云存储“存储桶列表”（PG 模式）页面创建了存储桶后，再次实测 wx.cloud.uploadFile 仍报同样错误（Storage bucket not found / -501000）。
+
+复现代码（小程序端）
+const fs = wx.getFileSystemManager();
+const p = wx.env.USER_DATA_PATH + '/test.txt';
+fs.writeFile({
+  filePath: p, data: 'hello', encoding: 'utf8',
+  success: () => {
+    wx.cloud.uploadFile({ cloudPath: 'test/hello.txt', filePath: p })
+      .then(res => console.log('ok', res))
+      .catch(err => console.error(err)); // -501000 Storage bucket not found
+  }
+});
+
+需要客服协助
+1. 确认环境 immense-bat-d4goieg2v82e991a0 是否为 PG 模式云开发环境。
+2. 确认 PG 模式下云存储对象桶是否已正确创建并绑定到该环境（控制台“存储桶列表”已创建但 SDK 仍找不到）。
+3. 确认小程序 wx.cloud.uploadFile 在该环境类型下应使用的正确开通/配置步骤。
+4. 若需迁移/修复存储绑定，请提供操作指引。
