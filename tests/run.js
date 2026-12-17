@@ -87,8 +87,8 @@ async function restoreAll(mp, snapshot) {
     for (let i = 0; i < list.length; i += 20) {
       const chunk = list.slice(i, i + 20).map(doc => {
         const copy = Object.assign({}, doc);
-        // keep original _id by storing as _id field? cloud add won't use custom _id via add() generally;
-        // use test_seed create which does add({data:doc}) and keeps doc._id if passed.
+        // Strip _id: server SDK add() does not accept custom _id in data.
+        delete copy._id;
         return copy;
       });
       await callCF(mp, 'test_seed', { action: 'create', docs: { [col]: chunk } });
