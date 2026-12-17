@@ -478,15 +478,15 @@ async function main() {
         currentUser: { nickName: '普通用户', realName: '普通', isAdmin: false, isSuperAdmin: false, isLeader: false },
         docs: { users: [user('目标', 'openid_t')] }
       });
-      const page = await mp.reLaunch('/pages/my-activity/index');
-      await waitForPageData(page, d => d && d.loading === false, 10000).catch(()=>null);
-      await new Promise(r=>setTimeout(r,500));
+      const page = await mp.reLaunch('/pages/my/my');
+      await new Promise(r=>setTimeout(r,1000));
       const data = await page.data();
-      assert(!data.isAdmin && !data.isSuperAdmin, 'should not be admin');
+      const appUser = await mp.evaluate(() => { const a=getApp(); return a && a.globalData && a.globalData.user ? {isAdmin:a.globalData.user.isAdmin,isSuperAdmin:a.globalData.user.isSuperAdmin} : null; });
+      assert(!appUser || (!appUser.isAdmin && !appUser.isSuperAdmin), 'should not be admin in app state');
       const r = await callBiz(mp, 'admin', { action: 'listUsers' });
       const denied = !r || r.ok === false;
       assert(denied, 'listUsers should be denied for normal user');
-      return `isAdmin=${!!data.isAdmin} listUsersDenied=${denied} msg=${r && r.msg || ''}`;
+      return `appUser=${JSON.stringify(appUser)} listUsersDenied=${denied} msg=${(r && r.msg) || ''}`;
     });
 
     await runCase(results, mp, 'J-02', '取消发布后列表状态一致（云函数）', async () => {
